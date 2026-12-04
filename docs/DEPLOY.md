@@ -144,11 +144,16 @@ Then run the smoke test again.
 ## Continuous deployment
 
 `.github/workflows/deploy.yml` redeploys automatically after every successful CI run for a push to
-`main`, and on demand (Actions → Deploy → Run workflow). It connects over SSH, runs this in `~/seance`
-on the server:
+`main`, and on demand (Actions → Deploy → Run workflow). It always deploys one exact commit:
+
+- after CI, the commit CI tested (`github.event.workflow_run.head_sha`);
+- for a manual run, the commit the run started from (`github.sha`, the tip of `main` at that moment).
+
+It connects over SSH and runs this in `~/seance` on the server, with `<sha>` replaced by that commit's
+full 40-character SHA:
 
 ```sh
-git fetch --all && git reset --hard origin/main && docker compose -f deploy/docker-compose.yml up -d --build
+git fetch --all && git reset --hard <sha> && docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 then waits for `/api/health` and runs `scripts/smoke-test.sh` against the site from the GitHub runner.
@@ -236,7 +241,11 @@ Add the repository variable `DEPLOY_ENABLED` with the value `true`. Start a firs
 push to `main` that passes CI is deployed. To pause deployments, set `DEPLOY_ENABLED` to `false`.
 
 Deploys never overlap (the workflow uses one concurrency group, and a queued deploy waits for the
-running one). Each deploy builds whatever `origin/main` is at that moment.
+running one). Each deploy builds the commit it was started for, so a deploy queued behind another never
+picks up a newer commit that CI has not finished testing. After a deploy the server's local `main` points
+at that commit (a later `git pull` still fast-forwards). To roll back, run `git reset --hard <older-sha>` and
+`docker compose -f deploy/docker-compose.yml up -d --build` in `~/seance` by hand, or re-run an older
+Deploy run from the Actions tab.
 
 ## Troubleshooting
 

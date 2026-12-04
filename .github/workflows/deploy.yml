@@ -1,6 +1,8 @@
 # Continuous deployment to the VPS. Off until the repository variable DEPLOY_ENABLED is 'true'.
 # Setup (deploy key, pinned host key, secrets and variables): docs/DEPLOY.md, "Continuous deployment".
 # The OpenRouter key is not a GitHub secret: it lives only in deploy/.env on the server.
+# The server is reset to the exact commit CI tested (workflow_run) or the commit of a manual run, never to
+# whatever origin/main is at that moment.
 name: Deploy
 
 on:
@@ -34,11 +36,14 @@ jobs:
     environment:
       name: production
       url: ${{ vars.SITE_URL }}
+    env:
+      # The exact commit to deploy: the one CI tested (workflow_run), or the commit the manual run started from.
+      DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - name: Check out the commit CI tested (for the smoke test script)
-        uses: actions/checkout@v4
+      - name: Check out the commit to deploy (for the smoke test script)
+        uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Check settings
         env:
@@ -48,6 +53,9 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
+          # The SHA goes into the remote command, so it must be exactly 40 hex digits.
+          printf '%s\n' "$DEPLOY_SHA" | grep -Eqx '[0-9a-f]{40}' || { echo "::error::Bad commit SHA '$DEPLOY_SHA'"; exit 1; }
+          echo "Deploying commit $DEPLOY_SHA"
           missing=""
           for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS SITE_URL; do
             eval "value=\${$name}"
@@ -81,7 +89,7 @@ jobs:
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts" \
             -o ConnectTimeout=20 -o ServerAliveInterval=30 \
             "$VPS_USER@$VPS_HOST" \
-            'set -e; cd ~/seance && git fetch --all && git reset --hard origin/main && git log -1 --format="Deploying %h %s" && docker compose -f deploy/docker-compose.yml up -d --build'
+            "set -e; cd ~/seance && git fetch --all && git reset --hard $DEPLOY_SHA && git log -1 --format='Deployed %H %s' && docker compose -f deploy/docker-compose.yml up -d --build"
 
       - name: Wait for the site to answer
         env:

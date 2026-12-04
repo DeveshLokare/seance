@@ -22,12 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Maven's repository lives in the named Docker volume seance-m2. The cache directory is kept outside
       # the checkout, because test-build.sh copies the whole checkout into the container.
       - name: Restore Maven repository cache
         id: m2
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/docker-m2
           key: docker-m2-${{ hashFiles('**/pom.xml') }}
@@ -56,7 +56,7 @@ jobs:
             --entrypoint sh seance-test -c 'cp -a /home/probe/.m2/repository /cache/ 2>/dev/null; chmod -R a+rwX /cache'
       - name: Save Maven repository cache
         if: always() && steps.m2.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/docker-m2
           key: docker-m2-${{ hashFiles('**/pom.xml') }}
@@ -64,7 +64,7 @@ jobs:
       # runner; the console log names the failing tests with their messages and counterexamples.
       - name: Upload build log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-in-docker-log${{ inputs.thorough && '-thorough' || '' }}
           path: ${{ runner.temp }}/test-in-docker.log
