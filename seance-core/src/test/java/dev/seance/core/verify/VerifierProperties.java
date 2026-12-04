@@ -104,7 +104,7 @@ class VerifierProperties {
     private static VerificationReport withoutShrink(VerificationReport r) {
         return new VerificationReport(r.verdict(), r.message(), r.runsRequested(), r.runsExecuted(), r.runsMatched(),
                 r.runsMismatched(), r.runsInconclusive(), r.seed(), r.cobcVersion(), r.timings(), r.failures(),
-                Optional.empty(), r.diagnostics());
+                Optional.empty(), r.diagnostics(), r.runRecords());
     }
 
     // ---- Property 11 ----

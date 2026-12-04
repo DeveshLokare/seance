@@ -15,7 +15,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.seance.core.UnsupportedFeatureException;
 import dev.seance.core.verify.FailureDetail;
+import dev.seance.core.verify.ComparisonKind;
 import dev.seance.core.verify.OutcomeKind;
+import dev.seance.core.verify.RunRecord;
 import dev.seance.core.verify.ShrunkFailure;
 import dev.seance.core.verify.Timings;
 import dev.seance.core.verify.Verdict;
@@ -83,7 +85,7 @@ public class VerifyApiTest {
         json.fieldNames().forEachRemaining(fields::add);
         assertThat(fields).containsExactly("passed", "verdict", "message", "runsRequested", "runs", "runsMatched",
                 "runsMismatched", "runsInconclusive", "seed", "cobcVersion", "timings", "failures", "shrunk",
-                "diagnostics");
+                "diagnostics", "runRecords");
         assertThat(json.get("passed").booleanValue()).isEqualTo(verdict == Verdict.PASSED);
         assertThat(json.get("verdict").textValue()).isEqualTo(verdict.name());
         assertThat(json.get("seed").textValue()).isEqualTo("-1234567890123456789");
@@ -116,6 +118,56 @@ public class VerifyApiTest {
             assertThat(json.get("diagnostics").isNull()).isTrue();
             assertThat(json.get("failures").size()).isZero();
         }
+    }
+
+    @Test
+    void runRecordsAreReturnedInOrderWithTheirDetails() throws Exception {
+        RunRecord matched = new RunRecord(1, List.of("12", "AB"), RunRecord.Outcome.MATCHED, ComparisonKind.MATCH,
+                Optional.of(new RunRecord.Details(OutcomeKind.COMPLETED, OutcomeKind.COMPLETED, "X 1\n",
+                        Optional.empty(), false, OptionalInt.empty(), 12, 3)));
+        RunRecord mismatched = new RunRecord(2, List.of("7"), RunRecord.Outcome.TIMEOUT, ComparisonKind.MISMATCH,
+                Optional.of(new RunRecord.Details(OutcomeKind.COMPLETED, OutcomeKind.TIMEOUT, "A\n",
+                        Optional.of(""), true, OptionalInt.of(1), 20, 5000)));
+        RunRecord omitted = new RunRecord(3, List.of(), RunRecord.Outcome.MATCHED, ComparisonKind.MATCH,
+                Optional.empty());
+        VerificationReport base = report(Verdict.FAILED, "m");
+        VerificationReport withRuns = new VerificationReport(base.verdict(), base.message(), 3, 3, 2, 1, 0,
+                base.seed(), base.cobcVersion(), base.timings(), base.failures(), base.shrunk(), base.diagnostics(),
+                List.of(matched, mismatched, omitted));
+        when(verifier.verify(anyString(), any())).thenReturn(withRuns);
+
+        JsonNode runs = body(verifyCall(request("X", ""))).get("runRecords");
+        assertThat(runs.size()).isEqualTo(3);
+
+        JsonNode first = runs.get(0);
+        List<String> fields = new ArrayList<>();
+        first.fieldNames().forEachRemaining(fields::add);
+        assertThat(fields).containsExactly("index", "inputLines", "outcome", "comparison", "detailsOmitted",
+                "cobolKind", "javaKind", "cobolOutput", "truncated", "cobolMillis", "javaMillis");
+        assertThat(first.get("index").intValue()).isEqualTo(1);
+        assertThat(first.get("inputLines").toString()).isEqualTo("[\"12\",\"AB\"]");
+        assertThat(first.get("outcome").textValue()).isEqualTo("MATCHED");
+        assertThat(first.get("comparison").textValue()).isEqualTo("MATCH");
+        assertThat(first.get("detailsOmitted").booleanValue()).isFalse();
+        assertThat(first.get("cobolOutput").textValue()).isEqualTo("X 1\n");
+        assertThat(first.get("truncated").booleanValue()).isFalse();
+        assertThat(first.get("cobolMillis").longValue()).isEqualTo(12);
+
+        JsonNode second = runs.get(1);
+        assertThat(second.get("outcome").textValue()).isEqualTo("TIMEOUT");
+        assertThat(second.get("comparison").textValue()).isEqualTo("MISMATCH");
+        assertThat(second.get("javaKind").textValue()).isEqualTo("TIMEOUT");
+        assertThat(second.get("cobolOutput").textValue()).isEqualTo("A\n");
+        assertThat(second.get("javaOutput").textValue()).isEmpty();
+        assertThat(second.get("truncated").booleanValue()).isTrue();
+        assertThat(second.get("firstDifferenceLine").intValue()).isEqualTo(1);
+        assertThat(second.get("javaMillis").longValue()).isEqualTo(5000);
+
+        JsonNode third = runs.get(2);
+        List<String> omittedFields = new ArrayList<>();
+        third.fieldNames().forEachRemaining(omittedFields::add);
+        assertThat(omittedFields).containsExactly("index", "inputLines", "outcome", "comparison", "detailsOmitted");
+        assertThat(third.get("detailsOmitted").booleanValue()).isTrue();
     }
 
     @Test

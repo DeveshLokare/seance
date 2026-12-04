@@ -278,6 +278,68 @@ class EquivalenceCheckerTest {
         assertThat(a.seen).hasSize(7);
     }
 
+    // ---- run records ----
+
+    @Test
+    void thereIsOneRunRecordPerRequestedRunWithTheInputsInOrder() {
+        FakeSession cobol = new FakeSession(i -> ok("x\n"));
+        FakeSession java = new FakeSession(i -> ok("x\n"));
+        VerificationReport r = check(new Preparation.Ready(cobol), new Preparation.Ready(java));
+        assertThat(r.runRecords()).hasSize(r.runsRequested());
+        for (int k = 0; k < r.runRecords().size(); k++) {
+            RunRecord record = r.runRecords().get(k);
+            assertThat(record.index()).isEqualTo(k + 1);
+            assertThat(record.inputLines()).isEqualTo(cobol.seen.get(k).lines());
+            assertThat(record.outcome()).isEqualTo(RunRecord.Outcome.MATCHED);
+            assertThat(record.details().orElseThrow().cobolOutput()).isEqualTo("x\n");
+            assertThat(record.details().orElseThrow().javaOutput()).isEmpty();
+        }
+    }
+
+    @Test
+    void theCountsMatchTheOutcomesInTheRunList() {
+        AtomicInteger n = new AtomicInteger();
+        FakeSession cobol = new FakeSession(i -> ok("same\n"));
+        FakeSession java = new FakeSession(i -> switch (n.incrementAndGet() % 10) {
+            case 0 -> ok("other\n");
+            case 5 -> new RunOutcome(OutcomeKind.CRASHED, "same\n");
+            case 7 -> new RunOutcome(OutcomeKind.TIMEOUT, "");
+            default -> ok("same\n");
+        });
+        VerificationReport r = checker(new Preparation.Ready(cobol), new Preparation.Ready(java))
+                .check(COBOL, "Echo", "ignored", OPTIONS.withRuns(20), 1L);
+        List<RunRecord> records = r.runRecords();
+        assertThat(records).hasSize(r.runsExecuted()).hasSize(20);
+        assertThat(records.stream().filter(x -> x.outcome() == RunRecord.Outcome.MATCHED).count())
+                .isEqualTo(r.runsMatched()).isEqualTo(14);
+        assertThat(records.stream().filter(x -> x.comparison() == ComparisonKind.MISMATCH).count())
+                .isEqualTo(r.runsMismatched()).isEqualTo(6);
+        assertThat(records.stream().filter(x -> x.comparison() == ComparisonKind.INCONCLUSIVE).count())
+                .isEqualTo(r.runsInconclusive()).isZero();
+        assertThat(records).extracting(RunRecord::outcome).filteredOn(o -> o != RunRecord.Outcome.MATCHED)
+                .containsExactly(RunRecord.Outcome.CRASHED, RunRecord.Outcome.TIMEOUT, RunRecord.Outcome.MISMATCHED,
+                        RunRecord.Outcome.CRASHED, RunRecord.Outcome.TIMEOUT, RunRecord.Outcome.MISMATCHED);
+        assertThat(r.failures()).extracting(FailureDetail::run)
+                .containsExactlyElementsOf(records.stream().filter(x -> x.comparison() == ComparisonKind.MISMATCH)
+                        .map(RunRecord::index).limit(5).toList());
+    }
+
+    @Test
+    void anEarlyStopKeepsTheRecordsOfTheExecutedRuns() {
+        FakeSession cobol = new FakeSession(i -> new RunOutcome(OutcomeKind.TIMEOUT, ""));
+        FakeSession java = new FakeSession(i -> new RunOutcome(OutcomeKind.TIMEOUT, ""));
+        VerificationReport r = check(new Preparation.Ready(cobol), new Preparation.Ready(java));
+        assertThat(r.runRecords()).hasSize(3)
+                .allSatisfy(x -> assertThat(x.outcome()).isEqualTo(RunRecord.Outcome.TIMEOUT));
+    }
+
+    @Test
+    void aRejectedProgramHasNoRunRecords() {
+        VerificationReport r = check(new Preparation.Rejected("GnuCOBOL rejected the program", "e"),
+                new Preparation.Ready(new FakeSession(i -> ok(""))));
+        assertThat(r.runRecords()).isEmpty();
+    }
+
 
     // ---- shrinking ----
 

@@ -71,6 +71,23 @@ verifier; no Spring), `seance-web` (Spring Boot API and the static UI). The HTTP
 | `GET /api/samples`, `GET /api/samples/{id}` | the bundled sample programs |
 | `GET /api/health` | app status and GnuCOBOL availability |
 
+`POST /api/verify` (and `/api/haunt`) also return `runRecords`: one entry per executed run, in run
+order (it has `runs` entries; a verification that stopped early or never ran has fewer or none).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `index` | number | 1-based run number |
+| `inputLines` | string[] | the stdin lines of the run, as generated for the seed |
+| `outcome` | string | `MATCHED`, `MISMATCHED`, `TIMEOUT`, `CRASHED` or `INCONCLUSIVE` |
+| `comparison` | string | `MATCH`, `MISMATCH` or `INCONCLUSIVE`; `runsMatched`, `runsMismatched` and `runsInconclusive` count these (a `TIMEOUT` is a `MISMATCH` when only one side timed out) |
+| `detailsOmitted` | boolean | `true` once the run list reached about 1 MB; such entries have only the five fields above |
+| `cobolKind`, `javaKind` | string | how each side ended: `COMPLETED`, `TIMEOUT`, `CRASHED` or `OUTPUT_LIMIT` |
+| `cobolOutput` | string | GnuCOBOL's output (`\r\n` normalized to `\n`), cut to 100 lines and 4 KB |
+| `javaOutput` | string | the Java output, cut the same way; absent for `MATCHED` runs, where it equals `cobolOutput` |
+| `truncated` | boolean | whether either output was cut |
+| `firstDifferenceLine` | number | 1-based first differing line of the full outputs; absent when they are equal |
+| `cobolMillis`, `javaMillis` | number | wall-clock time of each run |
+
 Deployment:
 
 ```mermaid

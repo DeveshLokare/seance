@@ -79,6 +79,7 @@ public final class EquivalenceChecker {
         long cobolMillis;
         long javaMillis;
         final List<FailureDetail> failures = new ArrayList<>();
+        final RunRecords records = new RunRecords();
     }
 
     private record Timed(Preparation preparation, long millis) {
@@ -205,6 +206,12 @@ public final class EquivalenceChecker {
         for (int k = 0; k < testInputs.size() && !tally.stoppedEarly; k++) {
             TestInput input = testInputs.get(k);
             Shrinker.Pair outcomes;
+            long cobolBefore;
+            long javaBefore;
+            synchronized (tally) {
+                cobolBefore = tally.cobolMillis;
+                javaBefore = tally.javaMillis;
+            }
             try {
                 outcomes = runBoth(ctx, cobolSession, javaSession, input, timeout, tally);
             } catch (HarnessUnavailableException e) {
@@ -215,7 +222,13 @@ public final class EquivalenceChecker {
                         timings(cobcCompileMillis, javaCompileMillis, tally, 0, start), tally.failures,
                         Optional.empty());
             }
-            record(tally, k, input, outcomes);
+            long cobolMillis;
+            long javaMillis;
+            synchronized (tally) {
+                cobolMillis = tally.cobolMillis - cobolBefore;
+                javaMillis = tally.javaMillis - javaBefore;
+            }
+            record(tally, k, input, outcomes, cobolMillis, javaMillis);
         }
         Verdict verdict = Verdicts.of(options.runs(), tally.executed, tally.mismatched, tally.inconclusive);
         FailureDetail first = tally.failures.isEmpty() ? null : tally.failures.get(0);
@@ -232,7 +245,7 @@ public final class EquivalenceChecker {
         return new VerificationReport(verdict, message, options.runs(), tally.executed, tally.matched,
                 tally.mismatched, tally.inconclusive, seed, cobcVersion.get(),
                 timings(cobcCompileMillis, javaCompileMillis, tally, shrinkMillis, start), tally.failures, shrunk,
-                Optional.empty());
+                Optional.empty(), tally.records.list());
     }
 
     /** Runs one input on both sides at the same time: COBOL on the I/O pool, Java on the calling thread. */
@@ -304,11 +317,13 @@ public final class EquivalenceChecker {
                 result.budgetExhausted()));
     }
 
-    private static void record(Tally tally, int index, TestInput input, Shrinker.Pair outcomes) {
+    private static void record(Tally tally, int index, TestInput input, Shrinker.Pair outcomes, long cobolMillis,
+                               long javaMillis) {
         RunOutcome cobolOutcome = outcomes.cobol();
         RunOutcome javaOutcome = outcomes.java();
         RunComparison comparison = RunComparator.compare(cobolOutcome, javaOutcome);
         tally.executed++;
+        tally.records.add(index, input, cobolOutcome, javaOutcome, comparison, cobolMillis, javaMillis);
         switch (comparison.kind()) {
             case MATCH -> tally.matched++;
             case INCONCLUSIVE -> tally.inconclusive++;
@@ -352,7 +367,7 @@ public final class EquivalenceChecker {
                                       Optional<String> diagnostics) {
         return new VerificationReport(verdict, message, options.runs(), tally.executed, tally.matched,
                 tally.mismatched, tally.inconclusive, seed, cobcVersion.get(), timings, failures,
-                Optional.empty(), diagnostics);
+                Optional.empty(), diagnostics, tally.records.list());
     }
 
     private static Timings timings(long cobcCompile, long javaCompile, Tally tally, long shrink, long startNanos) {

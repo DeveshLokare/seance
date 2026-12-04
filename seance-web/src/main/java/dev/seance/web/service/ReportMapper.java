@@ -1,6 +1,7 @@
 package dev.seance.web.service;
 
 import dev.seance.core.verify.FailureDetail;
+import dev.seance.core.verify.RunRecord;
 import dev.seance.core.verify.ShrunkFailure;
 import dev.seance.core.verify.Verdict;
 import dev.seance.core.verify.VerificationReport;
@@ -49,7 +50,21 @@ public class ReportMapper {
                         t.javaRunsMillis(), t.shrinkMillis(), t.totalMillis()),
                 report.failures().stream().map(ReportMapper::failure).toList(),
                 report.shrunk().map(ReportMapper::shrunk).orElse(null),
-                report.diagnostics().map(redactor::redact).orElse(null));
+                report.diagnostics().map(redactor::redact).orElse(null),
+                report.runRecords().stream().map(ReportMapper::runRecord).toList());
+    }
+
+    static VerifyResponse.RunRecord runRecord(RunRecord r) {
+        if (r.details().isEmpty()) {
+            return new VerifyResponse.RunRecord(r.index(), List.copyOf(r.inputLines()), r.outcome().name(),
+                    r.comparison().name(), true, null, null, null, null, null, null, null, null);
+        }
+        RunRecord.Details d = r.details().get();
+        return new VerifyResponse.RunRecord(r.index(), List.copyOf(r.inputLines()), r.outcome().name(),
+                r.comparison().name(), false, d.cobolKind().name(), d.javaKind().name(), d.cobolOutput(),
+                d.javaOutput().orElse(null), d.truncated(),
+                d.firstDifferenceLine().isPresent() ? d.firstDifferenceLine().getAsInt() : null, d.cobolMillis(),
+                d.javaMillis());
     }
 
     private static String publicUnavailableText(VerificationReport report) {

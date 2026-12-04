@@ -523,6 +523,8 @@ function renderVerdict(data) {
   line.appendChild(node('span', 'facts', `${(data.timings.totalMillis / 1000).toFixed(1)} s`));
   el.verifyResult.appendChild(line);
   if (data.message) el.verifyResult.appendChild(node('p', null, data.message));
+  const runs = renderRuns(data.runRecords || []);
+  if (runs) el.verifyResult.appendChild(runs);
   if (data.shrunk) {
     el.verifyResult.appendChild(node('h3', 'failure-heading', 'Minimal counterexample'));
     el.verifyResult.appendChild(failureTable([data.shrunk], 'Minimal counterexample'));
@@ -537,6 +539,174 @@ function renderVerdict(data) {
     details.appendChild(node('pre', null, data.diagnostics));
     el.verifyResult.appendChild(details);
   }
+}
+
+// ------------------------------------------------------------------ test cases (every run of a verification)
+
+const OUTCOME_TEXT = {
+  MATCHED: 'Matched',
+  MISMATCHED: 'Mismatch',
+  TIMEOUT: 'Timeout',
+  CRASHED: 'Crashed',
+  INCONCLUSIVE: 'Inconclusive',
+};
+
+// "Failed" uses the comparison, so its count equals the report's mismatch count.
+const RUN_FILTERS = [
+  { label: 'All', test: () => true },
+  { label: 'Failed', test: (r) => r.comparison === 'MISMATCH' },
+  { label: 'Timeout', test: (r) => r.outcome === 'TIMEOUT' },
+];
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+async function copyInput(lines, status) {
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    status.textContent = 'Copied.';
+    announce('Input copied.');
+  } catch (e) {
+    status.textContent = 'Copy failed: select the input above and copy it.';
+  }
+}
+
+function outputBlock(label, text, diffLine) {
+  const block = node('div', 'run-output');
+  block.appendChild(node('div', 'facts', label));
+  if (text === null || text === undefined || text === '') {
+    block.appendChild(node('p', 'note', '(no output)'));
+  } else {
+    block.appendChild(outputPre(text, diffLine));
+  }
+  return block;
+}
+
+/** The expanded part of one run; built only when the row is first opened. */
+function runBody(r) {
+  const body = node('div', 'run-body');
+  const head = node('div', 'run-body-head');
+  head.appendChild(node('span', 'facts', `Input (${plural(r.inputLines.length, 'line')})`));
+  const copy = node('button', 'copy', 'Copy input');
+  copy.type = 'button';
+  copy.setAttribute('aria-label', `Copy the input of run ${r.index}`);
+  const status = node('span', 'facts');
+  copy.addEventListener('click', () => copyInput(r.inputLines, status));
+  head.appendChild(copy);
+  head.appendChild(status);
+  body.appendChild(head);
+  body.appendChild(r.inputLines.length ? outputPre(r.inputLines.join('\n'), 0) : node('p', 'note', '(no input)'));
+  if (r.detailsOmitted) {
+    body.appendChild(node('p', 'note',
+      'Output not kept: the report reached its 1 MB limit before this run. Verify with fewer runs to see it.'));
+    return body;
+  }
+  if (r.outcome === 'MATCHED') {
+    body.appendChild(outputBlock('Output (GnuCOBOL = Java)', r.cobolOutput, 0));
+  } else {
+    const grid = node('div', 'run-grid');
+    const diff = r.firstDifferenceLine || 0;
+    grid.appendChild(outputBlock(`GnuCOBOL (${r.cobolKind})`, r.cobolOutput, diff));
+    grid.appendChild(outputBlock(`Java (${r.javaKind})`, r.javaOutput, diff));
+    body.appendChild(grid);
+    if (diff) body.appendChild(node('p', 'note', `First difference at line ${diff}.`));
+  }
+  if (r.truncated) body.appendChild(node('p', 'note', 'Output cut to the first 100 lines and 4 KB.'));
+  body.appendChild(node('p', 'note', `GnuCOBOL ${r.cobolMillis} ms, Java ${r.javaMillis} ms`));
+  return body;
+}
+
+function runRow(r) {
+  const li = node('li', 'run');
+  const head = node('button', 'run-head');
+  head.type = 'button';
+  head.setAttribute('aria-expanded', 'false');
+  const outcome = OUTCOME_TEXT[r.outcome] || r.outcome;
+  const input = r.inputLines.length ? r.inputLines.join(' \u21b5 ') : '(no input)';
+  const spoken = r.inputLines.length ? r.inputLines.join(', ') : 'none';
+  head.setAttribute('aria-label', `Run ${r.index}: ${outcome}. Input: ${spoken}`);
+  head.appendChild(node('span', 'run-index', `#${r.index}`));
+  head.appendChild(node('span', `badge run-${r.outcome}`, outcome));
+  head.appendChild(node('span', 'run-input', input));
+  li.appendChild(head);
+  let body = null;
+  head.addEventListener('click', () => {
+    const open = head.getAttribute('aria-expanded') !== 'true';
+    head.setAttribute('aria-expanded', String(open));
+    if (open && !body) {
+      body = runBody(r);
+      body.id = `run-body-${r.index}`;
+      head.setAttribute('aria-controls', body.id);
+      li.appendChild(body);
+    }
+    if (body) body.hidden = !open;
+  });
+  return li;
+}
+
+function buildRunPanel(panel, runs) {
+  const truncated = runs.filter((r) => r.truncated).length;
+  const omitted = runs.filter((r) => r.detailsOmitted).length;
+  if (truncated) {
+    panel.appendChild(node('p', 'note',
+      `${plural(truncated, 'run')} had output cut to the first 100 lines and 4 KB.`));
+  }
+  if (omitted) {
+    panel.appendChild(node('p', 'note',
+      `The report reached its 1 MB limit, so only the input and the outcome are kept for ${plural(omitted, 'run')}.`));
+  }
+  const filters = node('div', 'run-filters');
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', 'Filter test cases');
+  const list = node('ul', 'run-list');
+  const buttons = [];
+  const show = (filter) => {
+    buttons.forEach((p) => p.button.setAttribute('aria-pressed', String(p.filter === filter)));
+    clear(list);
+    const shown = runs.filter(filter.test);
+    shown.forEach((r) => list.appendChild(runRow(r)));
+    if (!shown.length) list.appendChild(node('li', 'note run-empty', 'No test cases in this group.'));
+  };
+  RUN_FILTERS.forEach((filter) => {
+    const b = node('button', null, `${filter.label} (${runs.filter(filter.test).length})`);
+    b.type = 'button';
+    b.addEventListener('click', () => show(filter));
+    buttons.push({ button: b, filter });
+    filters.appendChild(b);
+  });
+  panel.appendChild(filters);
+  panel.appendChild(list);
+  show(RUN_FILTERS[0]);
+}
+
+/** A collapsed "Show test cases (N)" toggle; the list is built when it is first opened. */
+function renderRuns(runs) {
+  if (!runs.length) return null;
+  const section = node('div', 'runs');
+  const toggle = node('button', 'runs-toggle');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', 'runs-panel');
+  const label = (open) => `${open ? 'Hide' : 'Show'} test cases (${runs.length})`;
+  toggle.textContent = label(false);
+  const panel = node('div', 'runs-panel');
+  panel.id = 'runs-panel';
+  panel.hidden = true;
+  let built = false;
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = label(open);
+    if (open && !built) {
+      buildRunPanel(panel, runs);
+      built = true;
+    }
+    panel.hidden = !open;
+  });
+  section.appendChild(toggle);
+  section.appendChild(panel);
+  return section;
 }
 
 const OPERATOR_TEXT = {

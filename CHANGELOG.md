@@ -6,6 +6,10 @@ accumulate under **Unreleased** until the first tagged version. Numbers in paren
 `cobol-parser` task IDs.
 
 ## [Unreleased]
+### Added (test cases view)
+- `seance-core`: `VerificationReport.runRecords()`, one `RunRecord` per executed run in order (index, input lines, outcome MATCHED / MISMATCHED / TIMEOUT / CRASHED / INCONCLUSIVE, the comparison the counts are made of, and details: both run kinds, outputs, `truncated`, first differing line, per-run milliseconds). Each output is cut to 100 lines and 4 KB, a MATCHED run stores its output once, and after about 1 MB the remaining runs keep only index, input and outcome (`detailsOmitted`). Verification behaviour, verdicts, counts, failures and the minimal counterexample are unchanged; the old `VerificationReport` constructor still works and gives an empty list.
+- `POST /api/verify` and `/api/haunt` return `runRecords`; the schema is in the README.
+- Verification panel: a collapsed "Show test cases (N)" toggle under the verdict with All / Failed / Timeout filters, one row per run (number, status badge, input), rows that expand to the inputs and the outputs (one block when GnuCOBOL and Java agree, side by side with the first differing line highlighted otherwise), "Copy input", and notes for cut or omitted output. Row bodies are built only when opened.
 
 ### Changed (CI)
 - Verification: a separate compile timeout for cobc and the Java compile (`SEANCE_COMPILE_TIMEOUT`, default 30 s, 1 to 600); runs keep 5 s each. The Java compile had no limit before. The properties that run real programs use a 20 s per-run timeout.
