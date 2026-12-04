@@ -133,6 +133,13 @@ GnuCOBOL, are in [`.kiro/steering/cobol-semantics.md`](.kiro/steering/cobol-sema
   `scripts/test-in-docker.sh --thorough` / `scripts\test-in-docker.ps1 -Thorough`.
 - Tests that need `cobc` are tagged `cobc` and skip themselves when it is not on `PATH`.
 - No test contacts an external host; OpenRouter is replaced by a local fake server.
+- **Generated inputs aim at branch decisions.** Numeric ACCEPT targets often get the numbers that
+  conditions compare with (and their neighbours). An alphanumeric ACCEPT target that a condition compares
+  with literals (`PERFORM ... UNTIL WS-AGAIN = 'N' OR WS-AGAIN = 'n'`) gets one of those literals, cut to
+  the field length, in half of its lines, and input `k` gives it literal `k` first, so every literal is
+  tried once the run count reaches the number of literals. Without this a menu loop like the fixture
+  `seance-core/src/test/resources/fixtures/simple-interest-menu.cbl` ran out of input and timed out.
+  The rules are in `.kiro/steering/cobol-semantics.md` ("Input generation notes").
 
 ## Configuration
 

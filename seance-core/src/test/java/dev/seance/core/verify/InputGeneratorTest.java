@@ -214,4 +214,120 @@ class InputGeneratorTest {
         // Without the constants a value of 99 to 101 has a chance of 3 in 1000 per line.
         assertThat(near).as("lines equal to 99, 100 or 101 among 300").isGreaterThanOrEqualTo(5);
     }
+
+    // ---- part 3: alphanumeric literals of conditions ----
+
+    private static SchemaEntry named(int index, String name, Object pic, boolean repeatable) {
+        return new SchemaEntry(index, name, (dev.seance.core.ast.TypedPic) pic, 10 + index, false, repeatable);
+    }
+
+    @Test
+    void theFirstRunsPutEachLiteralInTheFirstCycle() {
+        InputSchema schema = new InputSchema(List.of(named(0, "N", new NumericPic(3, 0, false), true),
+                named(1, "X", new AlphanumericPic(1), true)), List.of(), Map.of("X", List.of("N", "n", "Y")));
+        InputGenerator generator = new InputGenerator();
+        List<TestInput> inputs = generator.generateAll(schema, 42L, 3);
+        assertThat(inputs.stream().map(i -> i.lines().get(1)).toList()).containsExactly("N", "n", "Y");
+    }
+
+    @Test
+    void everyLiteralAppearsWhenTheRunsAreAtLeastTheLiterals() {
+        List<String> literals = List.of("A", "BB", "CCC", "D", "E");
+        InputSchema schema = new InputSchema(List.of(named(0, "X", new AlphanumericPic(3), false)), List.of(),
+                Map.of("X", literals));
+        for (long seed = 0; seed < 20; seed++) {
+            List<String> lines = new InputGenerator().generateAll(schema, seed, literals.size()).stream()
+                    .flatMap(i -> i.lines().stream()).toList();
+            assertThat(lines).as("seed %d", seed).containsAll(literals);
+        }
+    }
+
+    @Test
+    void literalsAreCutToTheFieldAndUnprintableOnesAreDropped() {
+        AlphanumericDomain domain = new AlphanumericDomain(2, List.of("LONGER", "LO", "\u00e9", "", "x\ty", "N"));
+        assertThat(domain.literalLines()).containsExactly("LO", "", "N");
+        InputSchema schema = new InputSchema(List.of(named(0, "X", new AlphanumericPic(2), false)), List.of(),
+                Map.of("X", List.of("LONGER")));
+        assertThat(new InputGenerator().generate(schema, 7L, 0).lines()).containsExactly("LO");
+        for (TestInput input : new InputGenerator().generateAll(schema, 7L, 200)) {
+            assertThat(LineValidity.isValid(schema.entries().get(0), input.lines().get(0))).isTrue();
+        }
+    }
+
+    @Test
+    void aboutHalfOfTheOtherLinesAreLiterals() {
+        InputSchema schema = new InputSchema(List.of(named(0, "X", new AlphanumericPic(5), true)), List.of(),
+                Map.of("X", List.of("QUIT")));
+        int literal = 0;
+        int total = 0;
+        for (TestInput input : new InputGenerator().generateAll(schema, 11L, 400)) {
+            // Skip the first cycle, where run 0 is forced to the literal.
+            for (String line : input.lines().subList(1, input.lines().size())) {
+                total++;
+                if (line.equals("QUIT")) {
+                    literal++;
+                }
+            }
+        }
+        assertThat(total).isEqualTo(4000);
+        // Probability 1/2; four standard deviations of 4000 draws is about 0.032.
+        assertThat(literal / (double) total).isBetween(0.46, 0.54);
+    }
+
+    @Test
+    void targetsWithoutLiteralsGetTheSameLinesAsBefore() {
+        List<SchemaEntry> entries = List.of(named(0, "N", new NumericPic(3, 2, true), true),
+                named(1, "X", new AlphanumericPic(4), true), named(2, "Y", new AlphanumericPic(6), true),
+                named(3, "M", new NumericPic(5, 0, false), true));
+        InputSchema with = new InputSchema(entries, List.of(), Map.of("X", List.of("STOP", "go")));
+        InputSchema without = new InputSchema(entries);
+        InputGenerator generator = new InputGenerator();
+        for (int k = 0; k < 50; k++) {
+            List<String> a = generator.generate(with, 9L, k).lines();
+            List<String> b = generator.generate(without, 9L, k).lines();
+            assertThat(a).hasSameSizeAs(b);
+            for (int j = 0; j < a.size(); j++) {
+                if (j % 4 == 1) {
+                    // The literal target: a literal, or the line it would have had without literals.
+                    assertThat(a.get(j)).isIn("STOP", "go", b.get(j));
+                } else {
+                    assertThat(a.get(j)).as("run %d line %d", k, j).isEqualTo(b.get(j));
+                }
+            }
+        }
+    }
+
+    @Test
+    void samplesWhoseAcceptTargetsHaveNoLiteralsGenerateByteIdenticalInputs() throws IOException {
+        for (String sample : List.of("compound-interest", "grade-calculator", "payroll", "savings-goal",
+                "simple-interest", "tax-calculator")) {
+            InputSchema schema = schemaOfSample(sample);
+            InputSchema without = new InputSchema(schema.entries(), schema.constants());
+            for (long seed : new long[] {1L, 2L, 3L, 2024L}) {
+                assertThat(new InputGenerator().generateAll(schema, seed, 100))
+                        .as("%s seed %d", sample, seed).isEqualTo(new InputGenerator().generateAll(without, seed, 100));
+            }
+        }
+    }
+
+    @Test
+    void theMenuFixtureAlmostAlwaysAnswersNOrLowerN() throws IOException {
+        String source = Files.readString(SchemaBuilderTest.menuFixture());
+        InputSchema schema = new InputGenerator().schema(new Validator().validate(new FrontEnd().parse(source)));
+        assertThat(describe(schema).stream().map(s -> s.split(":")[0]).toList())
+                .containsExactly("WS-PRINCIPAL", "WS-RATE", "WS-TIME", "WS-AGAIN");
+        int answered = 0;
+        List<TestInput> inputs = new InputGenerator().generateAll(schema, 5L, 200);
+        for (TestInput input : inputs) {
+            boolean exits = false;
+            for (int j = 3; j < input.lines().size(); j += 4) {
+                exits |= input.lines().get(j).equals("N") || input.lines().get(j).equals("n");
+            }
+            answered += exits ? 1 : 0;
+        }
+        assertThat(inputs.get(0).lines().get(3)).isEqualTo("N");
+        assertThat(inputs.get(1).lines().get(3)).isEqualTo("n");
+        // A run misses both with a chance of about (1/2)^11 without the ordinary draws that hit.
+        assertThat(answered).isGreaterThanOrEqualTo(198);
+    }
 }

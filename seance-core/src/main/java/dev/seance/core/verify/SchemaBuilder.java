@@ -1,6 +1,7 @@
 package dev.seance.core.verify;
 
 import dev.seance.core.ast.Accept;
+import dev.seance.core.ast.AlphanumericPic;
 import dev.seance.core.ast.And;
 import dev.seance.core.ast.BinOp;
 import dev.seance.core.ast.BinaryOp;
@@ -25,14 +26,17 @@ import dev.seance.core.ast.Program;
 import dev.seance.core.ast.Relational;
 import dev.seance.core.ast.SignCondition;
 import dev.seance.core.ast.Statement;
+import dev.seance.core.ast.StringLiteral;
 import dev.seance.core.ast.TypedPic;
 import dev.seance.core.ast.UnaryMinus;
 import dev.seance.core.semantic.SymbolTable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -44,12 +48,15 @@ final class SchemaBuilder {
 
     /** More constants than this add noise, not coverage. */
     private static final int MAX_CONSTANTS = 16;
+    /** The same limit for the alphanumeric literals of one item. */
+    static final int MAX_LITERALS_PER_ITEM = 16;
 
     private final SymbolTable symbols;
     private final Set<String> divisorNames = new HashSet<>();
     private final Set<String> performedParagraphs = new HashSet<>();
     private final List<SchemaEntry> entries = new ArrayList<>();
     private final Set<BigDecimal> constants = new LinkedHashSet<>();
+    private final Map<String, Set<String>> literals = new LinkedHashMap<>();
     private boolean inCondition;
 
     private SchemaBuilder(Program program) {
@@ -63,7 +70,9 @@ final class SchemaBuilder {
         for (Paragraph paragraph : program.paragraphs()) {
             builder.walk(paragraph.statements(), builder.performedParagraphs.contains(paragraph.name()));
         }
-        return new InputSchema(builder.entries, builder.constants.stream().limit(MAX_CONSTANTS).toList());
+        Map<String, List<String>> literals = new LinkedHashMap<>();
+        builder.literals.forEach((name, values) -> literals.put(name, List.copyOf(values)));
+        return new InputSchema(builder.entries, builder.constants.stream().limit(MAX_CONSTANTS).toList(), literals);
     }
 
     // ---- first pass: divisor names and PERFORMed paragraphs ----
@@ -124,6 +133,8 @@ final class SchemaBuilder {
     private void scanCondition(Condition c) {
         switch (c) {
             case Relational r -> {
+                addLiteral(r.left(), r.right());
+                addLiteral(r.right(), r.left());
                 scan(r.left());
                 scan(r.right());
             }
@@ -140,6 +151,16 @@ final class SchemaBuilder {
         }
     }
 
+    /** Records {@code literal} for {@code item} when they are an alphanumeric item and an alphanumeric literal. */
+    private void addLiteral(Expression item, Expression literal) {
+        if (item instanceof Identifier id && literal instanceof StringLiteral s
+                && symbols.dataItem(id.name()).flatMap(DataItem::pic).orElse(null) instanceof AlphanumericPic) {
+            Set<String> values = literals.computeIfAbsent(id.name(), k -> new LinkedHashSet<>());
+            if (values.size() < MAX_LITERALS_PER_ITEM) {
+                values.add(s.value());
+            }
+        }
+    }
     private void scan(Expression e) {
         switch (e) {
             case BinaryOp b -> {

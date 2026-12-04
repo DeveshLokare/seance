@@ -6,6 +6,9 @@ accumulate under **Unreleased** until the first tagged version. Numbers in paren
 `cobol-parser` task IDs.
 
 ## [Unreleased]
+### Changed (input generation)
+- Verify: an alphanumeric ACCEPT target that a condition compares with literals (IF, PERFORM UNTIL, PERFORM VARYING ... UNTIL, any operand order, inside AND / OR / NOT) now gets one of those literals, cut to the field length, in half of its generated lines, and input `k` starts with literal `k`, so every literal is tried once the run count reaches the number of literals (at most 16 per item). A menu loop such as `PERFORM ... UNTIL WS-AGAIN = 'N' OR WS-AGAIN = 'n'` no longer runs out of input and ends INCONCLUSIVE. Targets without literals get exactly the same inputs as before for the same seed; the inputs of the six bundled samples are unchanged. Translation, comparison and verdicts are unchanged.
+- `seance-core`: `InputSchema.literals()` and `literalsFor(name)`; the two existing `InputSchema` constructors still work.
 ### Added (open a file, download the Java)
 - COBOL editor: **Open .cbl file** next to the sample picker, and drag and drop onto the editor (dashed highlight). Accepts `.cbl`, `.cob`, `.cobol` and `.txt` up to 50 KB (checked before reading), read as UTF-8; warns about invalid UTF-8 (other encodings such as EBCDIC are not supported) and about tab characters, without changing the text. Opening a file asks before replacing edited text, clears the previous Java, explanation and verification, and shows the file name in the editor header.
 - Java panel: **Download .java** (`<className>.java`, UTF-8, LF, exactly the displayed text, through a Blob URL that is revoked afterwards), enabled only after a successful Summon and disabled again once the COBOL changes; **Download runtime jar** and a "How to run" section with the `javac` and `java` commands.

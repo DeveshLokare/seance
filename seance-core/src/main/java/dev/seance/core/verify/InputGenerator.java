@@ -17,6 +17,8 @@ public final class InputGenerator {
     public static final int MAX_LOOP_BUDGET = 100;
 
     private static final long GOLDEN_GAMMA = 0x9E3779B97F4A7C15L;
+    /** Separates the literal-choice stream of a run from its main stream. */
+    private static final long LITERAL_SALT = 0x5DEECE66DL;
 
     private final int loopBudget;
 
@@ -57,23 +59,29 @@ public final class InputGenerator {
             return new TestInput(List.of());
         }
         Random random = new Random(mix(seed + GOLDEN_GAMMA * (runIndex + 1L)));
+        // A second stream for the literal choices: the main stream, and so every line of a target without
+        // literals, is the same as before literals were added.
+        Random literalRandom = new Random(mix((seed ^ LITERAL_SALT) + GOLDEN_GAMMA * (runIndex + 1L)));
         int cycles = 1 + (schema.hasRepeatable() ? loopBudget : 0);
         List<String> lines = new ArrayList<>(entries.size() * cycles);
         for (int cycle = 0; cycle < cycles; cycle++) {
+            // Coverage: in the first cycle, input k uses literal k of each target, so with runs >= the number of
+            // literals every literal appears in some run.
+            int forced = cycle == 0 ? runIndex : -1;
             for (int e = 0; e < entries.size(); e++) {
-                lines.add(line(entries.get(e), domains.get(e), random));
+                lines.add(line(entries.get(e), domains.get(e), random, literalRandom, forced));
             }
         }
         return new TestInput(lines);
     }
 
-    private static String line(SchemaEntry entry, Object domain, Random random) {
+    private static String line(SchemaEntry entry, Object domain, Random random, Random literalRandom, int forced) {
         if (entry.fractionOnly()) {
             return "";
         }
         return switch (domain) {
             case NumericDomain n -> n.line(random);
-            case AlphanumericDomain a -> a.line(random);
+            case AlphanumericDomain a -> a.line(random, literalRandom, forced);
             default -> throw new IllegalStateException("no domain for " + entry);
         };
     }
@@ -83,7 +91,7 @@ public final class InputGenerator {
         List<Object> domains = new ArrayList<>();
         for (SchemaEntry entry : schema.entries()) {
             domains.add(switch (entry.pic()) {
-                case AlphanumericPic a -> new AlphanumericDomain(a.length());
+                case AlphanumericPic a -> new AlphanumericDomain(a.length(), schema.literalsFor(entry.targetName()));
                 case NumericPic n when n.intDigits() == 0 -> "fraction-only";
                 case NumericPic n -> new NumericDomain(n, entry.divisorTarget(), schema.constants());
             });

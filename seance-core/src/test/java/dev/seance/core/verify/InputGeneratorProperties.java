@@ -328,6 +328,125 @@ class InputGeneratorProperties {
         }
     }
 
+    // ---- alphanumeric literals of conditions reach their ACCEPT targets ----
+
+    /** Every condition of the program, in no particular order (a reference walk, independent of SchemaBuilder). */
+    private static void conditions(List<Statement> statements, List<Condition> out) {
+        for (Statement s : statements) {
+            switch (s) {
+                case If i -> out.add(i.condition());
+                case Perform p when p.kind() instanceof PerformUntil u -> out.add(u.until());
+                case Perform p when p.kind() instanceof PerformVarying v -> out.add(v.until());
+                default -> { }
+            }
+            conditions(children(s), out);
+        }
+    }
+
+    /** item name to the alphanumeric literals compared with it anywhere in {@code c} (both operand orders). */
+    private static void literalPairs(Condition c, Set<String> alnumItems, Map<String, Set<String>> out) {
+        switch (c) {
+            case Relational r -> {
+                for (Expression[] pair : new Expression[][] {{r.left(), r.right()}, {r.right(), r.left()}}) {
+                    if (pair[0] instanceof Identifier id && alnumItems.contains(id.name())
+                            && pair[1] instanceof dev.seance.core.ast.StringLiteral s) {
+                        out.computeIfAbsent(id.name(), k -> new java.util.LinkedHashSet<>()).add(s.value());
+                    }
+                }
+            }
+            case SignCondition s -> { }
+            case Not n -> literalPairs(n.inner(), alnumItems, out);
+            case And a -> {
+                literalPairs(a.left(), alnumItems, out);
+                literalPairs(a.right(), alnumItems, out);
+            }
+            case Or o -> {
+                literalPairs(o.left(), alnumItems, out);
+                literalPairs(o.right(), alnumItems, out);
+            }
+        }
+    }
+
+    @Provide
+    Arbitrary<Program> programsComparingAnAcceptTargetWithALiteral() {
+        // A generated program, plus a leading ACCEPT of one of its alphanumeric items and an IF comparing that
+        // item with a literal, so every try has at least one (target, literal) pair. The pairs the program
+        // already has are checked as well.
+        Arbitrary<String> literal = Arbitraries.strings().withCharRange(' ', '~').ofMinLength(0).ofMaxLength(25);
+        return Combinators.combine(ProgramArbitraries.arbitraryProgram(), literal, Arbitraries.of(true, false),
+                Arbitraries.integers().between(0, 1000)).as((program, text, literalFirst, pick) -> {
+                    Map<String, TypedPic> pics = new HashMap<>();
+                    pics(program.workingStorage(), pics);
+                    List<String> alnum = pics.entrySet().stream().filter(e -> e.getValue() instanceof AlphanumericPic)
+                            .map(Map.Entry::getKey).sorted().toList();
+                    Identifier target = new Identifier(alnum.get(pick % alnum.size()));
+                    Expression lit = new dev.seance.core.ast.StringLiteral(text);
+                    Relational compare = literalFirst
+                            ? new Relational(lit, dev.seance.core.ast.RelOp.EQ, target)
+                            : new Relational(target, dev.seance.core.ast.RelOp.NE, lit);
+                    List<Statement> leading = new ArrayList<>();
+                    leading.add(new Accept(target, 0, 0, ""));
+                    leading.add(new If(compare, List.of(new dev.seance.core.ast.Continue(0, 0, "")), List.of(), 0, 0,
+                            ""));
+                    leading.addAll(program.leadingStatements());
+                    return new Validator().validate(new Program(program.programId(), program.workingStorage(), leading,
+                            program.paragraphs(), program.line()));
+                });
+    }
+
+    /**
+     * For a program in which an alphanumeric ACCEPT target is compared with a literal L in a condition, and any
+     * seed, with runs at least the number of literals of the target, some run gives the target L cut to the
+     * field length.
+     */
+    @Property
+    @dev.seance.core.TieredTries(30)
+    void everyLiteralComparedWithAnAcceptTargetIsTried(
+            @ForAll("programsComparingAnAcceptTargetWithALiteral") Program program, @ForAll long seed,
+            @ForAll @net.jqwik.api.constraints.IntRange(min = 0, max = 3) int extraRuns,
+            @ForAll @net.jqwik.api.constraints.IntRange(min = 0, max = 3) int loopBudget) {
+        Map<String, TypedPic> pics = new HashMap<>();
+        pics(program.workingStorage(), pics);
+        Set<String> alnumItems = new HashSet<>();
+        pics.forEach((name, pic) -> {
+            if (pic instanceof AlphanumericPic) {
+                alnumItems.add(name);
+            }
+        });
+        List<Condition> all = new ArrayList<>();
+        conditions(program.leadingStatements(), all);
+        program.paragraphs().forEach(p -> conditions(p.statements(), all));
+        Map<String, Set<String>> pairs = new HashMap<>();
+        all.forEach(c -> literalPairs(c, alnumItems, pairs));
+
+        InputGenerator generator = new InputGenerator(loopBudget);
+        InputSchema schema = generator.schema(program);
+        int checked = 0;
+        for (SchemaEntry entry : schema.entries()) {
+            Set<String> literals = pairs.get(entry.targetName());
+            if (literals == null || literals.size() > SchemaBuilder.MAX_LITERALS_PER_ITEM) {
+                continue;
+            }
+            int length = ((AlphanumericPic) entry.pic()).length();
+            List<TestInput> inputs = generator.generateAll(schema, seed, literals.size() + extraRuns);
+            Set<String> seen = new HashSet<>();
+            for (TestInput input : inputs) {
+                for (int j = entry.index(); j < input.lines().size(); j += schema.entries().size()) {
+                    seen.add(input.lines().get(j));
+                }
+            }
+            for (String literal : literals) {
+                String cut = literal.length() > length ? literal.substring(0, length) : literal;
+                assertThat(seen).as("%s PIC X(%d) literal '%s'", entry.targetName(), length, literal).contains(cut);
+            }
+            checked++;
+        }
+        // The first entry is the injected ACCEPT; it is checked unless its item has more than 16 literals.
+        if (pairs.get(schema.entries().get(0).targetName()).size() <= SchemaBuilder.MAX_LITERALS_PER_ITEM) {
+            assertThat(checked).as("targets with literals").isPositive();
+        }
+    }
+
     // ---- Property 7: ACCEPT stores exactly the written value ----
 
     /** Feature: equivalence-checker, Property 7: ACCEPT stores exactly the written value. */

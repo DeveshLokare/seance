@@ -186,6 +186,25 @@ class VerifierTest {
         return cobc;
     }
 
+    /**
+     * Regression: a menu loop that ends only on {@code WS-AGAIN = 'N' OR WS-AGAIN = 'n'} (PIC X) ran out of input
+     * in most runs, so both sides looped until the timeout and the verdict was INCONCLUSIVE. The generator now
+     * tries the literals that conditions compare an alphanumeric ACCEPT target with.
+     */
+    @Test
+    @Tag("cobc")
+    void theMenuLoopFixturePassesForFiveSeeds() throws Exception {
+        CobcAvailability.assumeCobc();
+        String source = Files.readString(SchemaBuilderTest.menuFixture());
+        Verifier verifier = new Verifier(runtimeEntry(), Verifier.defaultCobc());
+        for (long seed : new long[] {1L, 2L, 3L, 42L, 2024L}) {
+            VerificationReport r = verifier.verify(source, VerifySupport.propertyOptions().withRuns(50).withSeed(seed));
+            assertThat(r.verdict()).as("seed %d: %s", seed, r.message()).isEqualTo(Verdict.PASSED);
+            assertThat(r.runsExecuted()).isEqualTo(50);
+            assertThat(r.runsInconclusive()).as("seed %d inconclusive runs", seed).isLessThanOrEqualTo(5);
+        }
+    }
+
     @Test
     @Tag("cobc")
     void aMissingRuntimeEntryIsUnavailable() throws Exception {
