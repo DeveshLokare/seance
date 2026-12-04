@@ -79,7 +79,8 @@ $ docker compose version
 ## 6. Clone the repository
 
 ```sh
-$ git clone <repository-url> seance
+$ cd ~
+$ git clone https://github.com/DeveshLokare/seance.git seance
 $ cd seance
 ```
 
@@ -139,6 +140,103 @@ $ docker compose up -d --build
 ```
 
 Then run the smoke test again.
+
+## Continuous deployment
+
+`.github/workflows/deploy.yml` redeploys automatically after every successful CI run for a push to
+`main`, and on demand (Actions → Deploy → Run workflow). It connects over SSH, runs this in `~/seance`
+on the server:
+
+```sh
+git fetch --all && git reset --hard origin/main && docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+then waits for `/api/health` and runs `scripts/smoke-test.sh` against the site from the GitHub runner.
+The job fails if the smoke test fails. `git reset --hard` discards local edits to tracked files on the
+server; `deploy/.env` is ignored by git and is left alone. The workflow is **off** until you set
+`DEPLOY_ENABLED` (step 5 below). Finish sections 1 to 9 first, so the stack already runs by hand.
+
+### 1. Create a dedicated deploy key
+
+On **your own computer**, create a key used only by GitHub Actions, with no passphrase:
+
+```sh
+ssh-keygen -t ed25519 -N "" -C "seance-github-deploy" -f seance_deploy
+```
+
+This writes `seance_deploy` (private key, goes into a GitHub secret) and `seance_deploy.pub` (public
+key, goes on the server). Do not reuse your personal key.
+
+### 2. Authorize it on the server
+
+The deploy user is the user that owns `~/seance` and is in the `docker` group (`alice` in this guide).
+Append one line to `/home/alice/.ssh/authorized_keys`, with `restrict` in front of the content of
+`seance_deploy.pub`:
+
+```sh
+$ nano ~/.ssh/authorized_keys
+restrict ssh-ed25519 AAAAC3...rest-of-the-public-key... seance-github-deploy
+```
+
+`restrict` turns off port, agent and X11 forwarding and terminal allocation for this key; running a
+command still works. Keep the file mode at 600 and the directory at 700. Check it from your computer:
+
+```sh
+ssh -i seance_deploy alice@203.0.113.7 'cd ~/seance && git log -1 --oneline'
+```
+
+Membership of the `docker` group is equivalent to root on the server, so treat this key as a root
+credential: keep it only in the GitHub secret, and remove the line from `authorized_keys` to revoke it.
+
+### 3. Pin the server's host key
+
+The workflow connects with `StrictHostKeyChecking=yes` and only trusts the host key you give it. Get the
+key from your computer:
+
+```sh
+ssh-keyscan -t ed25519 -p 22 203.0.113.7 > known_hosts_seance
+ssh-keygen -lf known_hosts_seance
+```
+
+The second command prints the fingerprint (`SHA256:...`). Compare it with the fingerprint shown by the
+server itself, through a channel `ssh-keyscan` cannot fake: in the Hostinger panel open the VPS's
+browser terminal and run
+
+```sh
+$ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Use the file only if both fingerprints match. If you use a non-standard SSH port, `ssh-keyscan -p <port>`
+writes the line as `[203.0.113.7]:<port> ssh-ed25519 ...`; keep it exactly like that.
+
+### 4. Add the secrets and variables in GitHub
+
+In the repository, open **Settings → Environments**, create the environment `production` (optionally
+with required reviewers or a `main`-only branch rule), and add these **environment secrets**:
+
+| Secret | Value |
+|---|---|
+| `VPS_HOST` | the server's IP address or host name, exactly as used in `ssh-keyscan` |
+| `VPS_PORT` | the SSH port, for example `22` (empty means 22) |
+| `VPS_USER` | the deploy user, for example `alice` |
+| `VPS_SSH_KEY` | the whole content of the private key file `seance_deploy`, including the `BEGIN` and `END` lines |
+| `VPS_KNOWN_HOSTS` | the whole content of `known_hosts_seance` |
+
+Under **Settings → Secrets and variables → Actions → Variables**, add the repository variable
+`SITE_URL`, the public base URL without a trailing slash (for example `https://seance.example.com`, or
+`https://203.0.113.7.sslip.io`). Then delete `seance_deploy` from your computer, or keep it in a
+password manager.
+
+The OpenRouter key is **not** a GitHub secret. It stays only in `deploy/.env` on the server.
+
+### 5. Turn it on
+
+Add the repository variable `DEPLOY_ENABLED` with the value `true`. Start a first deploy from
+**Actions → Deploy → Run workflow** on `main` and check that every step is green. From then on, every
+push to `main` that passes CI is deployed. To pause deployments, set `DEPLOY_ENABLED` to `false`.
+
+Deploys never overlap (the workflow uses one concurrency group, and a queued deploy waits for the
+running one). Each deploy builds whatever `origin/main` is at that moment.
 
 ## Troubleshooting
 
