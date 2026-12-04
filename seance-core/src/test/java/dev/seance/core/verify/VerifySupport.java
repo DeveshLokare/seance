@@ -12,6 +12,18 @@ final class VerifySupport {
     private VerifySupport() {
     }
 
+    /**
+     * Per-run timeout of the properties that run real programs. On a busy CI runner a run that takes well under
+     * a second locally can pass 5 s (CI flake, 2026-12-04), so the properties allow 20 s. Production keeps
+     * {@link VerifyOptions#DEFAULT_PER_RUN_TIMEOUT}; properties about the timeout itself keep their own limits.
+     */
+    static final Duration PROPERTY_RUN_TIMEOUT = Duration.ofSeconds(20);
+
+    /** {@link VerifyOptions#defaults()} with {@link #PROPERTY_RUN_TIMEOUT}. */
+    static VerifyOptions propertyOptions() {
+        return VerifyOptions.defaults().withPerRunTimeout(PROPERTY_RUN_TIMEOUT);
+    }
+
     static Path runtimeEntry() {
         try {
             return Path.of(CobolNumeric.class.getProtectionDomain().getCodeSource().getLocation().toURI());

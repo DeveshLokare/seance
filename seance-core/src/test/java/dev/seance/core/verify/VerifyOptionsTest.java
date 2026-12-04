@@ -14,6 +14,7 @@ class VerifyOptionsTest {
         assertThat(o.runs()).isEqualTo(100);
         assertThat(o.seed()).isEmpty();
         assertThat(o.perRunTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(o.compileTimeout()).isEqualTo(Duration.ofSeconds(30));
     }
 
     @Test
@@ -27,7 +28,8 @@ class VerifyOptionsTest {
     }
 
     @Test
-    void timeoutMustBePositiveAndAtMostFiveSeconds() {
+    void perRunTimeoutMustBePositiveAndAtMostSixtySeconds() {
+
         assertThat(VerifyOptions.defaults().withPerRunTimeout(Duration.ofMillis(1)).perRunTimeout())
                 .isEqualTo(Duration.ofMillis(1));
         assertThat(VerifyOptions.defaults().withPerRunTimeout(Duration.ofSeconds(5)).perRunTimeout())
@@ -36,8 +38,24 @@ class VerifyOptionsTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> VerifyOptions.defaults().withPerRunTimeout(Duration.ofSeconds(-1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> VerifyOptions.defaults().withPerRunTimeout(Duration.ofMillis(5001)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at most 5 s");
+        // Longer than the 5 s default is allowed for slow test machines; the server never sets it.
+        assertThat(VerifyOptions.defaults().withPerRunTimeout(Duration.ofSeconds(20)).perRunTimeout())
+                .isEqualTo(Duration.ofSeconds(20));
+        assertThatThrownBy(() -> VerifyOptions.defaults().withPerRunTimeout(Duration.ofMillis(60_001)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at most 60 s");
+    }
+
+    @Test
+    void compileTimeoutIsSeparateFromThePerRunTimeout() {
+        VerifyOptions o = VerifyOptions.defaults().withCompileTimeout(Duration.ofSeconds(45));
+        assertThat(o.compileTimeout()).isEqualTo(Duration.ofSeconds(45));
+        assertThat(o.perRunTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(o.withPerRunTimeout(Duration.ofSeconds(2)).compileTimeout()).isEqualTo(Duration.ofSeconds(45));
+        assertThat(o.withRuns(3).withSeed(1L).compileTimeout()).isEqualTo(Duration.ofSeconds(45));
+        assertThatThrownBy(() -> VerifyOptions.defaults().withCompileTimeout(Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("compileTimeout");
+        assertThatThrownBy(() -> VerifyOptions.defaults().withCompileTimeout(Duration.ofMinutes(10).plusMillis(1)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at most 10 min");
     }
 
     @Test

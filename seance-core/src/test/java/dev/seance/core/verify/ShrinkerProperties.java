@@ -135,7 +135,7 @@ class ShrinkerProperties {
         List<Mutant> mutants = JavaMutator.mutants(translation.javaSource(), operator);
         Assumptions.assumeFalse(mutants.isEmpty());
         Mutant mutant = mutants.get(site % mutants.size());
-        VerifyOptions options = VerifyOptions.defaults().withSeed(seed);
+        VerifyOptions options = VerifySupport.propertyOptions().withSeed(seed);
         InputSchema schema = new InputGenerator().schema(new Validator().validate(new FrontEnd().parse(source)));
 
         VerificationReport report;
@@ -168,8 +168,8 @@ class ShrinkerProperties {
                     mutant.source(), ctx, Duration.ofSeconds(30));
             try (RunSession cobol = ((Preparation.Ready) cobolPrep).session();
                     RunSession java = ((Preparation.Ready) javaPrep).session()) {
-                RunOutcome expected = cobol.run(shrunkInput, Duration.ofSeconds(5));
-                RunOutcome actual = java.run(shrunkInput, Duration.ofSeconds(5));
+                RunOutcome expected = cobol.run(shrunkInput, VerifySupport.PROPERTY_RUN_TIMEOUT);
+                RunOutcome actual = java.run(shrunkInput, VerifySupport.PROPERTY_RUN_TIMEOUT);
                 assertThat(RunComparator.compare(expected, actual).kind())
                         .as("shrunk input %s on mutant %s", shrunkInput.lines(), mutant.description())
                         .isEqualTo(ComparisonKind.MISMATCH);

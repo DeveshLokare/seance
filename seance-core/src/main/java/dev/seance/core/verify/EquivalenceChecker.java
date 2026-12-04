@@ -98,20 +98,22 @@ public final class EquivalenceChecker {
 
     private VerificationReport run(VerificationContext ctx, String cobolSource, String className, String javaSource,
                                    VerifyOptions options, long seed, long start) {
-        Duration timeout = options.perRunTimeout();
+        // Compiles get their own limit, so a slow compile never counts against the per-run timeout.
+        Duration compileTimeout = options.compileTimeout();
         Program program = new Validator().validate(new FrontEnd().parse(cobolSource));
         InputSchema schema = inputs.schema(program);
         List<TestInput> testInputs = inputs.generateAll(schema, seed, options.runs());
 
         Future<Timed> cobolFuture = ctx.io().submit(() -> {
             long t0 = System.nanoTime();
-            Preparation p = cobol.prepare(cobolSource, ctx, timeout);
+            Preparation p = cobol.prepare(cobolSource, ctx, compileTimeout);
             return new Timed(p, millisSince(t0));
         });
         Timed javaPrepared;
         long javaStart = System.nanoTime();
         try {
-            javaPrepared = new Timed(java.prepare(className, javaSource, ctx, timeout), millisSince(javaStart));
+            javaPrepared = new Timed(java.prepare(className, javaSource, ctx, compileTimeout),
+                    millisSince(javaStart));
         } catch (RuntimeException e) {
             cobolFuture.cancel(true);
             throw e;
@@ -146,7 +148,7 @@ public final class EquivalenceChecker {
             case Preparation.TimedOut t -> {
                 closeIfReady(javaPrepared.preparation());
                 return report(Verdict.INCONCLUSIVE, "GnuCOBOL did not finish compiling within "
-                        + timeout.toSeconds() + " s.", options, new Tally(), seed, prepTimings, List.of(),
+                        + seconds(compileTimeout) + " s.", options, new Tally(), seed, prepTimings, List.of(),
                         Optional.empty());
             }
             case Preparation.Unavailable u -> {
@@ -176,8 +178,9 @@ public final class EquivalenceChecker {
             }
             case Preparation.TimedOut t -> {
                 closeIfReady(cobolPrepared.preparation());
-                return report(Verdict.UNAVAILABLE, "The Java compiler timed out.", options, new Tally(), seed,
-                        prepTimings, List.of(), Optional.empty());
+                return report(Verdict.UNAVAILABLE, "The Java compiler did not finish within "
+                        + seconds(compileTimeout) + " s.", options, new Tally(), seed, prepTimings, List.of(),
+                        Optional.empty());
             }
             case Preparation.Ready ready -> {
                 // both sides are ready
@@ -355,6 +358,11 @@ public final class EquivalenceChecker {
     private static Timings timings(long cobcCompile, long javaCompile, Tally tally, long shrink, long startNanos) {
         return new Timings(cobcCompile, javaCompile, tally.cobolMillis, tally.javaMillis, shrink,
                 millisSince(startNanos));
+    }
+
+    /** Whole seconds, rounded up, so a sub-second limit never reads as "0 s". */
+    private static long seconds(Duration d) {
+        return (d.toMillis() + 999) / 1000;
     }
 
     private static long millisSince(long nanos) {

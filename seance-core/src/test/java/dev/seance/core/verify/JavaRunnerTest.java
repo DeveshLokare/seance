@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 class JavaRunnerTest {
 
     private static final Duration T = Duration.ofSeconds(5);
+    private static final Duration COMPILE = VerifyOptions.DEFAULT_COMPILE_TIMEOUT;
     /** The start-up of a child counts against the same limit, so it must leave room for a slow JVM start. */
     private static final Duration LOOP_TIMEOUT = Duration.ofSeconds(3);
 
@@ -68,12 +69,28 @@ class JavaRunnerTest {
     }
 
     private static RunSession ready(JavaRunner runner, VerificationContext ctx, String source) {
-        Preparation prep = runner.prepare("Prog", source, ctx, T);
+        Preparation prep = runner.prepare("Prog", source, ctx, COMPILE);
         assertThat(prep).isInstanceOf(Preparation.Ready.class);
         return ((Preparation.Ready) prep).session();
     }
 
     // ---- part 1: compile and launch ----
+
+    /** Regression for the compile timeout: a javac run longer than it is TimedOut, and no child is started. */
+    @Test
+    void aCompileLongerThanTheCompileTimeoutIsTimedOut() throws Exception {
+        SpyLauncher launcher = new SpyLauncher();
+        StringBuilder big = new StringBuilder("public final class Prog {\n");
+        for (int k = 0; k < 3000; k++) {
+            big.append("    int m").append(k).append("(int a) { return a + ").append(k).append("; }\n");
+        }
+        big.append("}\n");
+        try (VerificationContext ctx = VerificationContext.open(launcher)) {
+            Preparation prep = runner(launcher).prepare("Prog", big.toString(), ctx, Duration.ofMillis(1));
+            assertThat(prep).isInstanceOf(Preparation.TimedOut.class);
+            assertThat(launcher.commands).isEmpty();
+        }
+    }
 
     @Test
     void severalRunsShareOneChildAndFreshStatics() throws Exception {
@@ -93,7 +110,7 @@ class JavaRunnerTest {
     void aJavacErrorGivesRejectedWithLineAndColumn() throws Exception {
         SpyLauncher launcher = new SpyLauncher();
         try (VerificationContext ctx = VerificationContext.open(launcher)) {
-            Preparation prep = runner(launcher).prepare("Prog", "public final class Prog { int x = \"s\"; }", ctx, T);
+            Preparation prep = runner(launcher).prepare("Prog", "public final class Prog { int x = \"s\"; }", ctx, COMPILE);
             assertThat(prep).isInstanceOf(Preparation.Rejected.class);
             Preparation.Rejected rejected = (Preparation.Rejected) prep;
             assertThat(rejected.message()).isEqualTo("The generated Java did not compile");

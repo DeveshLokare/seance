@@ -125,6 +125,7 @@ documents them for the Compose deployment):
 | `SEANCE_LLM_FALLBACK_MODELS` | `google/gemma-4-31b-it:free` | comma-separated fallbacks, each `:free`; empty for none |
 | `SEANCE_LLM_DAILY_CAP` | `40` | model requests per UTC day, 0 to 1000 |
 | `SEANCE_RATE_LIMIT_PER_MINUTE` | `10` | requests per minute per client to each of verify and explain |
+| `SEANCE_COMPILE_TIMEOUT` | `30` | seconds each compile (cobc and the generated Java) may take, 1 to 600; separate from the 5 s limit per run |
 | `SEANCE_WORK_DIR` | `/tmp/seance` | verification temporary files; read only by the image entrypoint, which passes it as `-Djava.io.tmpdir` (outside the container the JVM's temp directory is used) |
 
 A bad value (for example a model ID without `:free`) stops start-up with a message naming the variable.

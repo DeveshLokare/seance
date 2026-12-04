@@ -171,8 +171,8 @@ class RunSessionProperties {
         try (VerificationContext ctx = VerificationContext.open(new ProcessLauncher())) {
             Pair pair = open(ctx, program.source());
             try {
-                RunOutcome cobol = pair.cobol().run(input(0), Duration.ofSeconds(5));
-                RunOutcome java = pair.java().run(input(0), Duration.ofSeconds(5));
+                RunOutcome cobol = pair.cobol().run(input(0), VerifySupport.PROPERTY_RUN_TIMEOUT);
+                RunOutcome java = pair.java().run(input(0), VerifySupport.PROPERTY_RUN_TIMEOUT);
                 assertThat(cobol.kind()).as(program.source()).isEqualTo(OutcomeKind.OUTPUT_LIMIT);
                 assertThat(java.kind()).as(program.source()).isEqualTo(OutcomeKind.OUTPUT_LIMIT);
                 assertThat(cobol.stdout()).hasSize(64 * 1024);

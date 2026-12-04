@@ -44,7 +44,7 @@ class VerifierProperties {
     void samplesPassVerification(@ForAll("samples") Path sample, @ForAll long seed) {
         CobcAvailability.assumeCobc();
         Verifier verifier = new Verifier(VerifySupport.runtimeEntry(), Verifier.defaultCobc());
-        VerificationReport report = verifier.verify(SampleFiles.read(sample), VerifyOptions.defaults().withSeed(seed));
+        VerificationReport report = verifier.verify(SampleFiles.read(sample), VerifySupport.propertyOptions().withSeed(seed));
         assertThat(report.verdict()).as("%s, seed %d: %s", sample.getFileName(), seed, report.message())
                 .isEqualTo(Verdict.PASSED);
         assertThat(report.runsExecuted()).isEqualTo(100);
@@ -71,7 +71,7 @@ class VerifierProperties {
             Assumptions.assumeFalse(all.isEmpty());
             java = all.get(mutantPick % all.size()).source();
         }
-        VerifyOptions options = VerifyOptions.defaults().withRuns(20).withSeed(seed);
+        VerifyOptions options = VerifySupport.propertyOptions().withRuns(20).withSeed(seed);
         try (VerifySupport.CompiledCobol cobol = new VerifySupport.CompiledCobol(source)) {
             EquivalenceChecker checker = VerifySupport.checker(cobol, Duration.ofSeconds(5));
             VerificationReport first = checker.check(source, translation.className(), java, options, seed);

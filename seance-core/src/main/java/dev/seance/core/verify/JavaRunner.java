@@ -5,6 +5,7 @@ import dev.seance.core.translate.CompilerDiagnostic;
 import dev.seance.core.translate.JavaCompilation;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import javax.tools.ToolProvider;
 
@@ -31,11 +32,16 @@ public final class JavaRunner {
         this.javaHome = javaHome;
     }
 
+    /** Compiles in-process; {@code timeout} is the compile timeout, not the per-run timeout. */
     Preparation prepare(String className, String javaSource, VerificationContext ctx, Duration timeout) {
         if (ToolProvider.getSystemJavaCompiler() == null) {
             return new Preparation.Unavailable("A JDK is required to verify (javax.tools.JavaCompiler is unavailable)");
         }
-        CompilationResult result = new JavaCompilation(runtimeEntry).compile(className, javaSource);
+        Optional<CompilationResult> compiled = new JavaCompilation(runtimeEntry).compile(className, javaSource, timeout);
+        if (compiled.isEmpty()) {
+            return new Preparation.TimedOut();
+        }
+        CompilationResult result = compiled.get();
         ctx.register((AutoCloseable) result);
         if (!result.success()) {
             String diagnostics = result.diagnostics().stream()

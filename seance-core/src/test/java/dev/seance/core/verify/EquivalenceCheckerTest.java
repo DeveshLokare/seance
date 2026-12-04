@@ -142,7 +142,60 @@ class EquivalenceCheckerTest {
     void cobolCompileTimeoutIsInconclusive() {
         VerificationReport r = check(new Preparation.TimedOut(), new Preparation.Ready(new FakeSession(i -> ok(""))));
         assertThat(r.verdict()).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(r.message()).contains("GnuCOBOL did not finish compiling within 5 s");
+        assertThat(r.message()).contains("GnuCOBOL did not finish compiling within 30 s");
+    }
+
+    @Test
+    void javaCompileTimeoutIsUnavailableAndNamesTheCompileTimeout() {
+        VerificationReport r = checker(new Preparation.Ready(new FakeSession(i -> ok(""))), new Preparation.TimedOut())
+                .check(COBOL, "Echo", "ignored", OPTIONS.withCompileTimeout(Duration.ofSeconds(12)), 1L);
+        assertThat(r.verdict()).isEqualTo(Verdict.UNAVAILABLE);
+        assertThat(r.message()).isEqualTo("The Java compiler did not finish within 12 s.");
+    }
+
+    /**
+     * Regression (CI flake, 2026-12-04): compiles used the 5 s per-run timeout, so a slow compile on a busy machine
+     * counted against the limit meant for one run. Compiles now get the separate compile timeout.
+     */
+    @Test
+    void compilersGetTheCompileTimeoutAndRunsGetThePerRunTimeout() {
+        List<Duration> cobolCompile = new CopyOnWriteArrayList<>();
+        List<Duration> javaCompile = new CopyOnWriteArrayList<>();
+        List<Duration> runs = new CopyOnWriteArrayList<>();
+        RunSession session = new RunSession() {
+            @Override
+            public RunOutcome run(TestInput input, Duration timeout) {
+                runs.add(timeout);
+                return ok("x\n");
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        EquivalenceChecker checker = new EquivalenceChecker((src, ctx, t) -> {
+            cobolCompile.add(t);
+            return new Preparation.Ready(session);
+        }, (cls, src, ctx, t) -> {
+            javaCompile.add(t);
+            return new Preparation.Ready(session);
+        }, new InputGenerator(), new ProcessLauncher(), Optional::empty, Duration.ZERO);
+
+        VerificationReport defaults = checker.check(COBOL, "Echo", "ignored", OPTIONS.withRuns(3), 1L);
+        assertThat(defaults.verdict()).isEqualTo(Verdict.PASSED);
+        assertThat(cobolCompile).containsExactly(Duration.ofSeconds(30));
+        assertThat(javaCompile).containsExactly(Duration.ofSeconds(30));
+        assertThat(runs).hasSize(6).containsOnly(Duration.ofSeconds(5));
+
+        cobolCompile.clear();
+        javaCompile.clear();
+        runs.clear();
+        VerifyOptions custom = OPTIONS.withRuns(2).withCompileTimeout(Duration.ofSeconds(90))
+                .withPerRunTimeout(Duration.ofSeconds(2));
+        checker.check(COBOL, "Echo", "ignored", custom, 1L);
+        assertThat(cobolCompile).containsExactly(Duration.ofSeconds(90));
+        assertThat(javaCompile).containsExactly(Duration.ofSeconds(90));
+        assertThat(runs).hasSize(4).containsOnly(Duration.ofSeconds(2));
     }
 
     @Test

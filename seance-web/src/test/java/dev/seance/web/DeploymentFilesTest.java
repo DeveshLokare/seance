@@ -142,7 +142,7 @@ class DeploymentFilesTest {
         Map<String, String> env = envExample();
         assertThat(env.keySet()).containsExactlyInAnyOrder("SITE_ADDRESS", "SEANCE_LLM_API_KEY", "SEANCE_LLM_MODEL",
                 "SEANCE_LLM_FALLBACK_MODELS", "SEANCE_LLM_DAILY_CAP", "SEANCE_RATE_LIMIT_PER_MINUTE",
-                "SEANCE_WORK_DIR");
+                "SEANCE_COMPILE_TIMEOUT", "SEANCE_WORK_DIR");
         List<String> lines = read("deploy/.env.example").lines().toList();
         for (int i = 0; i < lines.size(); i++) {
             if (!lines.get(i).isBlank() && !lines.get(i).startsWith("#")) {
@@ -162,7 +162,7 @@ class DeploymentFilesTest {
                 checked++;
             }
         }
-        assertThat(checked).isEqualTo(5);
+        assertThat(checked).isEqualTo(6);
         assertThat(read("Dockerfile")).contains("SEANCE_WORK_DIR=" + env.get("SEANCE_WORK_DIR"));
     }
 

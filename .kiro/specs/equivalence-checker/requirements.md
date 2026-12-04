@@ -75,6 +75,7 @@ These points came up in the design review and are now settled; the requirements 
 - **Process_Tree**: A Child_Process together with every descendant process of that Child_Process.
 - **Verification_Temp_Dir**: Any temporary directory created during one verification, including Cobc compile directories, per-run working directories, Batch_Child working directories, and the Java_Compilation output directory.
 - **Per_Run_Timeout**: The wall-clock limit of one Run, 5 s by default as set in `tech.md`.
+- **Compile_Timeout**: The wall-clock limit of each compilation (Cobc, and the in-process Java compile), separate from the Per_Run_Timeout: `SEANCE_COMPILE_TIMEOUT` seconds, 30 by default (changed on 2026-12-04 after a CI flake; compiles used the Per_Run_Timeout before).
 - **Output_Cap**: The 64 KB limit from `tech.md` that applies separately to the stdout and to the stderr of every Run and every Child_Process.
 - **Input_Schema**: The list of Schema_Entries of a program.
 - **Schema_Entry**: One ACCEPT statement of the program with the Typed_Pic of its target, its Original_Line_Number, whether it is a Divisor_Target, and whether it is a Repeatable_Accept.
@@ -158,10 +159,10 @@ These points came up in the design review and are now settled; the requirements 
 #### Acceptance Criteria
 
 1. WHEN a verification starts and Cobc is available, THE Cobc_Runner SHALL write the COBOL source as UTF-8 into a fresh Verification_Temp_Dir and compile it exactly once with `cobc -x` (default dialect, fixed source format) into a Cobc_Executable in that directory.
-2. THE Cobc_Runner SHALL apply the Per_Run_Timeout and the Output_Cap to the Cobc compilation, stopping its Process_Tree (including compiler subprocesses such as `gcc`) when the timeout is reached.
+2. THE Cobc_Runner SHALL apply the Compile_Timeout and the Output_Cap to the Cobc compilation, stopping its Process_Tree (including compiler subprocesses such as `gcc`) when the timeout is reached.
 3. WHEN the Cobc compilation succeeds, THE Cobc_Runner SHALL run the same Cobc_Executable for every Run of that verification.
 4. IF Cobc rejects a program that the Translator accepted, THEN THE Equivalence_Checker SHALL return the Verdict `FAILED` with a message stating that GnuCOBOL rejected the program, the first 64 KB of the Cobc diagnostics, and zero Runs executed.
-5. IF the Cobc compilation reaches the Per_Run_Timeout, THEN THE Equivalence_Checker SHALL return the Verdict `INCONCLUSIVE` with a message stating that GnuCOBOL did not finish compiling within the Per_Run_Timeout.
+5. IF the Cobc compilation reaches the Compile_Timeout, THEN THE Equivalence_Checker SHALL return the Verdict `INCONCLUSIVE` with a message stating that GnuCOBOL did not finish compiling within the Compile_Timeout.
 
 ### Requirement 5: Running the COBOL binary per input
 

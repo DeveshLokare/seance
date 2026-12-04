@@ -146,6 +146,18 @@ class CobcRunnerTest {
         return runner.prepare(source, ctx, Duration.ofSeconds(30));
     }
 
+    /** Regression for the compile timeout: cobc stopped by its compile timeout is TimedOut, not Rejected. */
+    @Test
+    @Tag("cobc")
+    void aCompileLongerThanTheCompileTimeoutIsTimedOut() {
+        CobcAvailability.assumeCobc();
+        CobcRunner runner = new CobcRunner();
+        assertThat(runner.status().available()).isTrue(); // detect first, so only the compile meets the limit
+        try (VerificationContext ctx = VerificationContext.open(new ProcessLauncher())) {
+            assertThat(runner.prepare(ECHO, ctx, Duration.ofMillis(1))).isInstanceOf(Preparation.TimedOut.class);
+        }
+    }
+
     @Test
     @Tag("cobc")
     void realCobcReportsAThreeDotXVersion() {

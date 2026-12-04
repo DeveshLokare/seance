@@ -1,11 +1,19 @@
 package dev.seance.core.translate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -98,6 +106,49 @@ class JavaCompilationTest {
         try (CompilationResult a = compilation.compile("Hello", HELLO);
                 CompilationResult b = compilation.compile("Hello", HELLO)) {
             assertThat(a.outputDirectory()).isNotEqualTo(b.outputDirectory());
+        }
+    }
+
+    @Test
+    void aCompileWithinItsTimeoutReturnsTheResult() {
+        Optional<CompilationResult> result = compilation.compile("Hello", HELLO, Duration.ofSeconds(30));
+        assertThat(result).hasValueSatisfying(r -> assertThat(r.success()).isTrue());
+        result.orElseThrow().close();
+    }
+
+    /** Regression for the compile timeout: a compile that outlives it is abandoned and still cleans up. */
+    @Test
+    void aCompileThatOutlivesItsTimeoutIsAbandonedAndDeletesItsDirectory() throws Exception {
+        Set<Path> before = javacDirectories();
+        StringBuilder big = new StringBuilder("public final class Big {\n");
+        for (int k = 0; k < 3000; k++) {
+            big.append("    int m").append(k).append("(int a) { return a * ").append(k).append(" + m")
+                    .append(Math.max(0, k - 1)).append("(a - 1); }\n");
+        }
+        big.append("}\n");
+        assertThat(compilation.compile("Big", big.toString(), Duration.ofMillis(1))).isEmpty();
+        // The abandoned compiler thread deletes its output directory when it ends.
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        Set<Path> left = new HashSet<>(javacDirectories());
+        left.removeAll(before);
+        while (!left.isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(100);
+            left = new HashSet<>(javacDirectories());
+            left.removeAll(before);
+        }
+        assertThat(left).isEmpty();
+    }
+
+    @Test
+    void aTimeoutMustBePositive() {
+        assertThatThrownBy(() -> compilation.compile("Hello", HELLO, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Set<Path> javacDirectories() throws IOException {
+        try (Stream<Path> list = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+            return list.filter(p -> p.getFileName().toString().startsWith("seance-javac-"))
+                    .collect(Collectors.toSet());
         }
     }
 

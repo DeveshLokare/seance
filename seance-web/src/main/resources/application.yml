@@ -16,6 +16,7 @@ spring:
 seance:
   runtime-jar: ${SEANCE_RUNTIME_JAR:}
   rate-limit-per-minute: ${SEANCE_RATE_LIMIT_PER_MINUTE:10}
+  compile-timeout: ${SEANCE_COMPILE_TIMEOUT:30}   # seconds per compile (cobc, Java); runs keep 5 s each
   llm:
     api-key: ${SEANCE_LLM_API_KEY:}
     model: ${SEANCE_LLM_MODEL:nvidia/nemotron-3-ultra-550b-a55b:free}

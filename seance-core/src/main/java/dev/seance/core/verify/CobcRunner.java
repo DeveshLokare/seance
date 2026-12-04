@@ -96,6 +96,7 @@ public final class CobcRunner {
 
     /**
      * Compiles {@code cobolSource} once with {@code cobc -x -o prog prog.cbl} (default dialect, fixed format).
+     * {@code timeout} is the compile timeout, not the per-run timeout.
      */
     Preparation prepare(String cobolSource, VerificationContext ctx, Duration timeout) {
         CobcStatus status = status();

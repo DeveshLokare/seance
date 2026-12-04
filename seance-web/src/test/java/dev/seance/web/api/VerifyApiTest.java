@@ -126,6 +126,9 @@ public class VerifyApiTest {
         verify(verifier).verify(org.mockito.ArgumentMatchers.eq("SRC"), options.capture());
         assertThat(options.getValue().runs()).isEqualTo(VerifyOptions.DEFAULT_RUNS);
         assertThat(options.getValue().seed()).isEmpty();
+        // The server keeps the 5 s per-run limit; compiles get SEANCE_COMPILE_TIMEOUT (default 30 s).
+        assertThat(options.getValue().perRunTimeout()).isEqualTo(java.time.Duration.ofSeconds(5));
+        assertThat(options.getValue().compileTimeout()).isEqualTo(java.time.Duration.ofSeconds(30));
 
         org.mockito.Mockito.clearInvocations(verifier);
         verifyCall(request("SRC", "\"runs\":7,\"seed\":\"-9223372036854775808\""));

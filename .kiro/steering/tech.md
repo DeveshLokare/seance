@@ -31,6 +31,7 @@ User-submitted COBOL and the Java generated from it are untrusted and may loop f
 - **Run** generated Java and compiled COBOL binaries **only in a child process** (`ProcessBuilder`), never inside the server JVM.
 - Every child process: 5 s wall-clock timeout (then `destroyForcibly()`), stdout and stderr capped at 64 KB, Java children started with `-Xmx64m`, working directory is a fresh temp dir that is deleted afterwards.
   - The 5 s timeout applies to each run. A batch child JVM (one JVM running many inputs in sequence) gets 5 s per run, and its lifetime is bounded by its runs plus one 5 s start-up allowance.
+  - Compiles have their own limit, the compile timeout: `SEANCE_COMPILE_TIMEOUT` seconds (default 30, 1 to 600) for the `cobc` child process and for the in-process Java compile, so a slow compile never counts against the per-run limit. The server always uses 5 s per run. Only the property tests that run real programs set a longer per-run timeout (20 s, `VerifySupport.PROPERTY_RUN_TIMEOUT`), so a busy CI machine does not turn slow runs into timeouts.
 - Pass arguments to `ProcessBuilder` as a list. Never build shell command strings from user input.
 - Reject source larger than 50 KB. Limit concurrent verifications with a semaphore (2 permits).
 

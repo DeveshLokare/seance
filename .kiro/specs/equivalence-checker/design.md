@@ -622,7 +622,7 @@ The package-private constructor with `shrinkBudget` exists for the mutation prop
 | Preparation | Verdict and message |
 |---|---|
 | COBOL `Rejected` | `FAILED`: "GnuCOBOL rejected the program", cobc diagnostics (≤ 64 KB), 0 runs (Requirement 4.4) |
-| COBOL `TimedOut` | `INCONCLUSIVE`: "GnuCOBOL did not finish compiling within 5 s" (Requirement 4.5) |
+| COBOL `TimedOut` | `INCONCLUSIVE`: "GnuCOBOL did not finish compiling within 30 s" (the Compile_Timeout; Requirement 4.5) |
 | COBOL `Unavailable` | `UNAVAILABLE`: `CobcStatus.message()` |
 | Java `Unavailable` | `UNAVAILABLE`: "A JDK is required to verify (javax.tools.JavaCompiler is unavailable)" (Requirement 8.11) |
 | Java `Rejected` | `FAILED`: "The generated Java did not compile", javac diagnostics (Requirement 8.10) |
@@ -992,7 +992,7 @@ Each property is one jqwik `@Property` in a `<ClassName>Properties` class, with 
 | Both permits taken | Verifier | `BUSY` at once, no process started |
 | No system Java compiler | JavaRunner.prepare | `UNAVAILABLE` "A JDK is required …" |
 | cobc rejects the program | CobcRunner.prepare | `FAILED` with cobc diagnostics, 0 runs |
-| cobc compile exceeds 5 s | CobcRunner.prepare | `INCONCLUSIVE`, compiler process tree killed |
+| cobc compile exceeds the Compile_Timeout (30 s) | CobcRunner.prepare | `INCONCLUSIVE`, compiler process tree killed |
 | javac reports errors | JavaRunner.prepare | `FAILED` with diagnostics |
 | Batch_Child sends no Ready within `T`, or two children in a row end by themselves without a Result | JavaRunner | `UNAVAILABLE` "the Java harness could not be started" |
 | COBOL executable cannot be started | CobolSession | `UNAVAILABLE` "the compiled COBOL program could not be started" |

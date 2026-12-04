@@ -32,7 +32,9 @@ import net.jqwik.api.Tag;
 @Tag("slow")
 class BatchHarnessProperties {
 
-    private static final Duration T = Duration.ofSeconds(5);
+    /** Picks the pool: a program that does not finish its first input in 5 s is left out. */
+    private static final Duration POOL_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration T = VerifySupport.PROPERTY_RUN_TIMEOUT;
     private static final int GENERATED = 20;
 
     private record PoolProgram(String name, String className, Path classesDir, InputSchema schema) {
@@ -74,7 +76,7 @@ class BatchHarnessProperties {
             }
             InputSchema schema = generator.schema(new Validator().validate(new FrontEnd().parse(source)));
             RunSession session = newSession(compiled.outputDirectory(), translation.className());
-            RunOutcome first = session.run(generator.generate(schema, 1L, 0), T);
+            RunOutcome first = session.run(generator.generate(schema, 1L, 0), POOL_TIMEOUT);
             if (first.kind() == OutcomeKind.TIMEOUT || first.kind() == OutcomeKind.OUTPUT_LIMIT) {
                 session.close();
                 return false;

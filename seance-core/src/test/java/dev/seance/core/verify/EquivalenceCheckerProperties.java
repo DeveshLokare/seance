@@ -162,7 +162,7 @@ class EquivalenceCheckerProperties {
         CobcAvailability.assumeCobc();
         String source = new CobolPrinter().print(program);
         VerificationReport report = new Verifier(VerifySupport.runtimeEntry(), Verifier.defaultCobc())
-                .verify(source, VerifyOptions.defaults().withSeed(seed));
+                .verify(source, VerifySupport.propertyOptions().withSeed(seed));
         assertThat(report.verdict()).as(describe(source, report)).isNotIn(Verdict.FAILED, Verdict.UNAVAILABLE);
     }
 
@@ -213,7 +213,7 @@ class EquivalenceCheckerProperties {
             return;
         }
         boolean thorough = dev.seance.core.Tier.current().isThorough();
-        VerifyOptions options = VerifyOptions.defaults().withSeed(pair.seed());
+        VerifyOptions options = VerifySupport.propertyOptions().withSeed(pair.seed());
         int detected = 0;
         int invalid = 0;
         List<String> survivors = new ArrayList<>();

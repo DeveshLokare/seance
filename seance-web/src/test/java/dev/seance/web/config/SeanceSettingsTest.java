@@ -3,6 +3,7 @@ package dev.seance.web.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,24 @@ class SeanceSettingsTest {
     void boundsAreAccepted() {
         assertThat(new SeanceSettings("", "1").rateLimit()).isEqualTo(1);
         assertThat(new SeanceSettings("", " 10000 ").rateLimit()).isEqualTo(10000);
+    }
+
+    @Test
+    void compileTimeoutDefaultsToThirtySecondsAndAcceptsItsBounds() {
+        assertThat(new SeanceSettings("", "10").compileTimeoutDuration()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(new SeanceSettings("", "10", null, " ").compileTimeoutDuration()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(new SeanceSettings("", "10", null, "1").compileTimeoutDuration()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(new SeanceSettings("", "10", null, " 600 ").compileTimeoutDuration())
+                .isEqualTo(Duration.ofSeconds(600));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "601", "30s", "-1", "2.5"})
+    void badCompileTimeoutsFailNamingTheVariable(String value) {
+        assertThatThrownBy(() -> new SeanceSettings("", "10", null, value))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SEANCE_COMPILE_TIMEOUT")
+                .hasMessageContaining("1 to 600");
     }
 
     @Test

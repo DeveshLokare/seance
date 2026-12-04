@@ -18,7 +18,7 @@ public sealed interface Preparation {
     record CompilerCrashed(String diagnostics) implements Preparation {
     }
 
-    /** The compiler did not finish within the per-run timeout. */
+    /** The compiler did not finish within the compile timeout. */
     record TimedOut() implements Preparation {
     }
 
