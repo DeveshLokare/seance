@@ -1,0 +1,12 @@
+# Test image: the dev image (same base image and GnuCOBOL package) plus Maven, for scripts/test-in-docker.*.
+# Build context: scripts/docker. Delete the image (docker rmi seance-test) to pick up changes to this file.
+FROM seance-cobc-dev
+USER root
+COPY --from=maven:3.9.9-eclipse-temurin-21 /usr/share/maven /opt/maven
+COPY test-build.sh /usr/local/bin/seance-test-build
+RUN ln -s /opt/maven/bin/mvn /usr/local/bin/mvn \
+ && chmod 755 /usr/local/bin/seance-test-build \
+ && mkdir -p /home/probe/.m2 \
+ && chown probe:probe /home/probe/.m2
+USER probe
+WORKDIR /work

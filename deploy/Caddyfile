@@ -1,0 +1,7 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body /api/* {
+		max_size 64KB
+	}
+	reverse_proxy seance:8080
+}

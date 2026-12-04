@@ -1,0 +1,11 @@
+# Development image: the same base image and GnuCOBOL package the production Dockerfile will use.
+# Used by scripts/cobc-run.* to record what GnuCOBOL really does (see verification/).
+# Install gnucobol3 (3.x). Do NOT install gnucobol4, which is a 4.0 early snapshot.
+FROM eclipse-temurin:21-jdk
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends gnucobol3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && cobc --version | head -n1 | grep -E 'cobc \(GnuCOBOL\) 3\.' \
+ && useradd --create-home probe
+USER probe
+WORKDIR /work
