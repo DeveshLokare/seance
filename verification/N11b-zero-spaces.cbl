@@ -1,0 +1,13 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. P-N11B-ZERO-SPACES.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 DUMMY PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           IF ZERO = SPACES
+               DISPLAY 'ZERO-EQ-SPACES TRUE'
+           ELSE
+               DISPLAY 'ZERO-EQ-SPACES FALSE'
+           END-IF
+           STOP RUN.

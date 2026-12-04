@@ -1,0 +1,22 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. P-N22-CONTROL-FLOW.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 DUMMY PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           DISPLAY 'MAIN'
+           PERFORM SUB-ONE
+           DISPLAY 'AFTER SUB-ONE'.
+       SUB-ONE.
+           DISPLAY 'SUB-ONE'.
+       SUB-TWO.
+           DISPLAY 'SUB-TWO'
+           PERFORM SUB-THREE
+           DISPLAY 'AFTER SUB-THREE'.
+       SUB-THREE.
+           DISPLAY 'SUB-THREE'
+           GOBACK
+           DISPLAY 'NEVER'.
+       SUB-FOUR.
+           DISPLAY 'SUB-FOUR'.

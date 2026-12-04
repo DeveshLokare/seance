@@ -1,0 +1,19 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. P-N7-ROLES-SUBTRACT.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 A PIC 99 VALUE 3.
+       01 B PIC 99 VALUE 5.
+       01 C PIC S99 VALUE 20.
+       01 C2 PIC S99 VALUE 20.
+       01 D PIC S99 VALUE 0.
+       01 E PIC S99 VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           SUBTRACT A B FROM C
+           DISPLAY 'FROM [' C ']'
+           SUBTRACT A B FROM C2 GIVING D
+           DISPLAY 'FROM-GIVING [' D '][' C2 ']'
+           SUBTRACT A FROM B GIVING E
+           DISPLAY 'A-FROM-B [' E ']'
+           STOP RUN.

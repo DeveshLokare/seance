@@ -1,0 +1,3 @@
+FROM [+12]
+FROM-GIVING [+12][+20]
+A-FROM-B [+02]

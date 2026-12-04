@@ -1,0 +1,10 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. P-N18B-POWER-ZERO.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 R2 PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           COMPUTE R2 = 0 ** 0
+           DISPLAY 'R2 [' R2 ']'
+           STOP RUN.
