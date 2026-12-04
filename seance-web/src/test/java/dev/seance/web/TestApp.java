@@ -39,7 +39,12 @@ public final class TestApp implements AutoCloseable {
                 "--seance.rate-limit-per-minute=10000",
                 "--seance.llm.api-key=",
                 "--seance.runtime-jar=" + runtimeEntry()));
-        args.addAll(List.of(extraArgs));
+        for (String extra : extraArgs) {
+            // An extra argument replaces a default of the same name (Spring would join the two with a comma).
+            String name = extra.contains("=") ? extra.substring(0, extra.indexOf('=') + 1) : extra;
+            args.removeIf(a -> a.startsWith(name));
+            args.add(extra);
+        }
         List<Class<?>> sources = new ArrayList<>(testConfigs);
         ConfigurableApplicationContext ctx = new SpringApplicationBuilder(SeanceApplication.class)
                 .sources(sources.toArray(Class<?>[]::new))

@@ -25,7 +25,10 @@ docker build -t seance .
 docker run -p 8080:8080 seance
 ```
 
-Open <http://localhost:8080>, pick a sample, press **Summon**, then **Verify**.
+Open <http://localhost:8080>, pick a sample (or **Open .cbl file**, or drop a file onto the editor), press
+**Summon**, then **Verify**. **Download .java** saves the translation; it runs with the runtime jar from
+**Download runtime jar** (`javac -cp seance-runtime.jar Payroll.java`, then
+`java -cp seance-runtime.jar:. Payroll`, or `java -cp "seance-runtime.jar;." Payroll` on Windows).
 
 To explain programs other than the bundled samples, pass an OpenRouter key:
 `docker run -p 8080:8080 -e SEANCE_LLM_API_KEY=... seance`. For a public server, use the hardened
@@ -64,12 +67,13 @@ verifier; no Spring), `seance-web` (Spring Boot API and the static UI). The HTTP
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/translate` `{ source }` | Java, class name, warnings, COBOL-to-Java names |
+| `POST /api/translate` `{ source }` | `{ java, className, warnings[], names{} }`: the Java, its public class name (the UI saves it as `<className>.java`), warnings, COBOL-to-Java names |
 | `POST /api/verify` `{ source, runs?, seed? }` | verdict, run counts, seed, failures, minimal counterexample |
 | `POST /api/explain` `{ source }` | summary, paragraph explanations, name suggestions (AI-generated) |
 | `POST /api/haunt` `{ source, runs?, seed? }` | "Haunt the Java": verifies one deliberately broken line of the server's own translation, to show the checker catches it (never accepts Java) |
 | `GET /api/samples`, `GET /api/samples/{id}` | the bundled sample programs |
 | `GET /api/health` | app status and GnuCOBOL availability |
+| `GET /download/seance-runtime.jar` | the runtime jar that downloaded Java needs, from `SEANCE_RUNTIME_JAR` (attachment, `application/java-archive`, cacheable for an hour; not rate limited); 404 with an error body when the file is missing |
 
 `POST /api/verify` (and `/api/haunt`) also return `runRecords`: one entry per executed run, in run
 order (it has `runs` entries; a verification that stopped early or never ran has fewer or none).

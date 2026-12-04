@@ -185,6 +185,10 @@ button.primary:hover:not(:disabled) { background: var(--focus); }
 
 .message { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: 6px; white-space: pre-wrap; }
 .message.error { color: var(--fail); border: 1px solid var(--fail); background: rgba(255, 138, 138, 0.08); }
+.message.warn { color: var(--warn); border: 1px solid var(--warn); background: rgba(255, 209, 102, 0.08); }
+.message.info { color: var(--muted); border: 1px solid var(--border); }
+.message p { margin: 0; }
+.message p + p { margin-top: 0.4rem; }
 .placeholder, .hint, .note { color: var(--muted); }
 .note { font-size: 0.85rem; margin: 0.75rem 0 0; }
 .hint { margin: 0 0 0.5rem; font-size: 0.9rem; }
@@ -198,6 +202,31 @@ button.primary:hover:not(:disabled) { background: var(--focus); }
   border-radius: 6px;
   background: var(--bg);
   overflow: hidden;
+  position: relative;
+}
+/* A file dragged over the editor: a dashed amber frame and a label over the text. */
+.editor.drop-target { border: 2px dashed var(--amber); }
+.editor.drop-target::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(13, 6, 18, 0.82);
+  color: var(--amber);
+  font-weight: 700;
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+.file-name {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
 }
 .gutter {
   flex: none;
@@ -273,6 +302,22 @@ button.primary:hover:not(:disabled) { background: var(--focus); }
 .tok-num { color: var(--num); }
 
 .warnings { margin: 0.5rem 0 0; padding-left: 1.25rem; color: var(--warn); font-size: 0.9rem; }
+.java-actions { flex-wrap: wrap; }
+.java-actions .hint { margin: 0; }
+button#download-java:disabled { cursor: not-allowed; }
+.how-to-run { margin-top: 0.5rem; }
+.how-to-run summary { cursor: pointer; color: var(--amber); }
+.how-to-run p { margin: 0.5rem 0; }
+.how-to-run code { font-family: var(--mono); }
+pre.commands {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 13px/1.5 var(--mono);
+}
 
 /* ---------------------------------------------------------------- explanation */
 

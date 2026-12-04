@@ -15,6 +15,9 @@ const state = {
   verifySeq: 0,
   currentJavaLine: -1,
   explanation: null,  // the last /api/explain body for the current Summon
+  className: '',      // of the last successful Summon; names the downloaded file
+  baseline: '',       // the editor text as last loaded from a sample or a file; anything else is an edit
+  fileSeq: 0,
 };
 
 const el = {
@@ -39,6 +42,14 @@ const el = {
   verifyResult: $('verify-result'),
   announcer: $('announcer'),
   candle: $('candle'),
+  editorBox: $('editor'),
+  openFile: $('open-file'),
+  fileInput: $('file-input'),
+  fileName: $('cobol-file'),
+  fileMessage: $('file-message'),
+  downloadJava: $('download-java'),
+  downloadHint: $('download-java-hint'),
+  runCommands: $('run-commands'),
 };
 
 // ------------------------------------------------------------------ helpers
@@ -354,6 +365,7 @@ function markStale() {
   el.javaStale.hidden = false;
   el.javaView.classList.add('stale');
   clearLinkHighlight();
+  updateDownload();
 }
 
 function renderWarnings(warnings) {
@@ -388,6 +400,11 @@ async function summon() {
     state.links = linkJava(state.java);
     renderWarnings(r.data.warnings);
     if (state.explanation) renderExplanation(); // fill in the current Java names
+    state.className = r.data.className;
+    renderRunCommands(state.className);
+    updateDownload();
+    // Edited while the request was in flight: this Java is already out of date.
+    if (el.editor.value !== source) markStale();
     announce(`Translated to Java class ${r.data.className}.`);
   } else {
     setError(r.data.error, r.data.line || 0, r.data.column || 0);
@@ -778,6 +795,182 @@ async function verify(haunted) {
   }
 }
 
+// ------------------------------------------------------------------ Download .java
+
+function updateDownload() {
+  const ready = Boolean(state.java) && !state.stale && Boolean(state.className);
+  el.downloadJava.disabled = !ready;
+  el.downloadHint.textContent = ready ? `Saves ${state.className}.java.`
+    : state.java ? 'The COBOL changed since the last Summon: press Summon to download the new Java.'
+      : 'Available after a successful Summon.';
+}
+
+function renderRunCommands(className) {
+  const name = className || '<ClassName>';
+  el.runCommands.textContent = [
+    `javac -cp seance-runtime.jar ${name}.java`,
+    `java -cp seance-runtime.jar:. ${name}       # Linux, macOS`,
+    `java -cp "seance-runtime.jar;." ${name}     # Windows`,
+  ].join('\n');
+}
+
+/** Saves the Java exactly as displayed (UTF-8, LF line endings) as <className>.java, through a Blob URL. */
+function downloadJava() {
+  if (el.downloadJava.disabled) return;
+  const text = state.java.replace(/\r\n?/g, '\n');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/x-java-source;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${state.className}.java`;
+  a.hidden = true;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revoked once the click has handed the Blob to the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  announce(`Downloading ${state.className}.java.`);
+}
+
+// ------------------------------------------------------------------ Open a file
+
+const MAX_FILE_BYTES = 50 * 1024; // the API's source limit (51,200 bytes of UTF-8)
+const FILE_EXTENSIONS = ['.cbl', '.cob', '.cobol', '.txt'];
+
+/** `kind` is 'error', 'warn' or 'info'; an empty list hides the message. */
+function showFileMessage(kind, lines) {
+  clear(el.fileMessage);
+  el.fileMessage.className = `message ${kind}`;
+  lines.forEach((l) => el.fileMessage.appendChild(node('p', null, l)));
+  el.fileMessage.hidden = lines.length === 0;
+}
+
+function hasUnsavedEdits() {
+  return el.editor.value.trim() !== '' && el.editor.value !== state.baseline;
+}
+
+function setFileName(name) {
+  el.fileName.textContent = name || '';
+  el.fileName.title = name || '';
+  el.fileName.hidden = !name;
+}
+
+/** Clears the Java, explanation and verification of the previous program, and ignores their pending responses. */
+function resetResults() {
+  state.translateSeq++;
+  state.explainSeq++;
+  state.verifySeq++;
+  el.summon.disabled = false;
+  el.summonLoading.hidden = true;
+  el.explainLoading.hidden = true;
+  setVerifyBusy(false);
+  clearLinkHighlight();
+  Object.assign(state, { java: '', className: '', names: {}, links: null, stale: false, explanation: null, currentJavaLine: -1 });
+  el.javaStale.hidden = true;
+  el.javaView.classList.remove('stale');
+  clear(el.javaView);
+  el.javaView.appendChild(node('p', 'placeholder', 'The Java translation appears here after Summon.'));
+  renderWarnings([]);
+  clear(el.explainBody);
+  el.explainBody.appendChild(node('p', 'placeholder', 'A plain-English explanation appears here after Summon.'));
+  clear(el.verifyResult);
+  renderRunCommands('');
+  updateDownload();
+}
+
+function openFile(file) {
+  if (!file) return;
+  const name = file.name || 'the file';
+  if (!FILE_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext))) {
+    showFileMessage('error', [`${name} was not opened: choose a .cbl, .cob, .cobol or .txt file.`]);
+    announce(`${name} was not opened.`);
+    return;
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    const kb = (file.size / 1024).toFixed(1);
+    showFileMessage('error', [`${name} was not opened: it is ${kb} KB and the limit is 50 KB.`]);
+    announce(`${name} was not opened: it is larger than 50 KB.`);
+    return;
+  }
+  if (hasUnsavedEdits() && !window.confirm(`Replace the COBOL in the editor with ${name}? Your edits will be lost.`)) {
+    return;
+  }
+  const seq = ++state.fileSeq;
+  const reader = new FileReader();
+  reader.onload = () => { if (seq === state.fileSeq) loadFileText(name, String(reader.result)); };
+  reader.onerror = () => {
+    if (seq === state.fileSeq) showFileMessage('error', [`Could not read ${name}. Please try again.`]);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function loadFileText(name, text) {
+  el.editor.value = text;
+  el.editor.scrollTop = 0;
+  el.editor.scrollLeft = 0;
+  state.baseline = el.editor.value;
+  setFileName(name);
+  el.select.selectedIndex = -1; // no sample is loaded now; choosing any sample fires change
+  el.description.textContent = '';
+  clearError();
+  resetResults();
+  renderGutter();
+  const notes = [];
+  if (text.includes('\uFFFD')) {
+    notes.push(`${name} has bytes that are not valid UTF-8 (shown as \uFFFD). The file may use another encoding; `
+      + 'only UTF-8 and ASCII are supported (not EBCDIC). Save it as UTF-8 or ASCII and open it again.');
+  }
+  if (text.includes('\t')) {
+    notes.push(`${name} contains tab characters. Fixed-format COBOL depends on column positions, so tabs may `
+      + 'shift code into the wrong columns, and Summon reports them as an error. The text was loaded unchanged: '
+      + 'replace the tabs with spaces.');
+  }
+  if (notes.length) {
+    showFileMessage('warn', notes);
+  } else {
+    showFileMessage('info', [`Opened ${name}.`]);
+  }
+  announce(notes.length ? `Opened ${name} with ${notes.length === 1 ? 'a warning' : 'warnings'}.` : `Opened ${name}.`);
+}
+
+/** Whether a drag carries files (not text dragged from the page or another app). */
+function dragHasFiles(e) {
+  return Boolean(e.dataTransfer) && Array.from(e.dataTransfer.types || []).includes('Files');
+}
+
+let dragDepth = 0;
+
+function onDragEnter(e) {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  el.editorBox.classList.add('drop-target');
+}
+
+function onDragOver(e) {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+}
+
+function onDragLeave(e) {
+  if (!dragHasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) el.editorBox.classList.remove('drop-target');
+}
+
+function onDrop(e) {
+  if (!dragHasFiles(e)) return; // dropped text goes into the editor as usual
+  e.preventDefault();
+  dragDepth = 0;
+  el.editorBox.classList.remove('drop-target');
+  const files = e.dataTransfer.files;
+  if (files.length !== 1) {
+    showFileMessage('error', ['Drop one file at a time.']);
+    return;
+  }
+  openFile(files[0]);
+}
+
 // ------------------------------------------------------------------ samples
 
 async function loadSample(id) {
@@ -788,6 +981,9 @@ async function loadSample(id) {
   }
   el.editor.value = r.data.source.replace(/\r\n/g, '\n');
   el.editor.scrollTop = 0;
+  state.baseline = el.editor.value;
+  setFileName('');
+  showFileMessage('info', []);
   const sample = state.samples.find((s) => s.id === id);
   el.description.textContent = sample ? sample.description : '';
   clearError();
@@ -861,8 +1057,24 @@ el.summon.addEventListener('click', summon);
 el.verify.addEventListener('click', () => verify(false));
 el.haunt.addEventListener('click', () => verify(true));
 el.select.addEventListener('change', () => loadSample(el.select.value));
+el.openFile.addEventListener('click', () => el.fileInput.click());
+el.fileInput.addEventListener('change', () => {
+  const file = el.fileInput.files && el.fileInput.files[0];
+  el.fileInput.value = ''; // so choosing the same file again fires change
+  openFile(file);
+});
+el.editorBox.addEventListener('dragenter', onDragEnter);
+el.editorBox.addEventListener('dragover', onDragOver);
+el.editorBox.addEventListener('dragleave', onDragLeave);
+el.editorBox.addEventListener('drop', onDrop);
+// A file dropped anywhere else must not make the browser navigate away from the page.
+window.addEventListener('dragover', (e) => { if (dragHasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => { if (dragHasFiles(e)) e.preventDefault(); });
+el.downloadJava.addEventListener('click', downloadJava);
 window.addEventListener('resize', () => { measureEditor(); syncScroll(); });
 
 measureEditor();
 renderGutter();
+renderRunCommands('');
+updateDownload();
 loadSamples();

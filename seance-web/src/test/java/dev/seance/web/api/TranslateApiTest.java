@@ -68,6 +68,17 @@ class TranslateApiTest {
     }
 
     @Test
+    void classNameIsTheDeclaredClassOfEverySample() throws Exception {
+        // The UI names the downloaded file <className>.java, which javac requires for a public class.
+        for (String id : dev.seance.core.samples.SampleFiles.REQUIRED) {
+            JsonNode body = body(translate(sourceBody(sample(id))));
+            String className = body.get("className").textValue();
+            assertThat(className).as(id).matches("[A-Z][A-Za-z0-9]*");
+            assertThat(body.get("java").textValue()).as(id).contains("public final class " + className + " ");
+        }
+    }
+
+    @Test
     void unsupportedConstructGives422WithLineAndColumn() throws Exception {
         String source = spliced("payroll", "EVALUATE TRUE WHEN OTHER CONTINUE END-EVALUATE");
         SeanceException expected = catchThrowableOfType(SeanceException.class, () -> Seance.translate(source));

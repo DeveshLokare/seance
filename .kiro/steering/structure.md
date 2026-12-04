@@ -46,7 +46,7 @@ seance/
 │                                  # test-in-docker.sh/.ps1 (full build in the test image), docker/test-build.sh (runs inside it),
 │                                  # smoke-test.sh/.ps1 <base-url> (checks a running instance), regenerate-explanations.sh/.ps1
 ├── deploy/                        # docker-compose.yml (seance + caddy), Caddyfile, .env.example (.env is gitignored)
-├── docs/                          # DEPLOY.md (VPS deployment guide and measurements)
+├── docs/                          # DEPLOY.md (VPS deployment guide and measurements), UI-CHECKLIST.md (manual UI checks)
 ├── Dockerfile.dev                 # dev image: eclipse-temurin:21-jdk + gnucobol3, used by scripts/
 ├── Dockerfile.test                # test image: the dev image plus Maven, used by scripts/test-in-docker.*
 ├── Dockerfile                     # production image: Maven build stage, then eclipse-temurin:21-jdk + gnucobol3, non-root, tini
@@ -89,6 +89,7 @@ Every error (status 400 or above) is `{ error, line, column }` (line and column 
 - `GET /api/samples` → `[{ id, title, description }]` sorted by id; `GET /api/samples/{id}` → `{ id, source }` (id must match `[a-z0-9]+(-[a-z0-9]+)*`, else 404)
 - `POST /api/haunt` `{ source, runs?, seed? }` → the verify shape plus `mutation{ operator, line, original, mutated }`: the server translates `source`, picks one mutant of its own translation with the seed, and verifies it. Any other field (`java`, `mutant`, …, even null) gives 400; no mutation site gives 422; counted with `/api/verify` by the rate limiter. Java never comes from the client.
 - `GET /api/health` → `{ status: "UP", cobcAvailable, cobcVersion }` (from `CobcRunner.status()`; never compiles)
+- `GET /download/seance-runtime.jar` → the jar at `SEANCE_RUNTIME_JAR` as an attachment (`application/java-archive`, `Cache-Control: max-age=3600, public`, `Last-Modified`); 404 Error_Body when missing; outside `/api/*`, so not rate limited (`DownloadController`)
 
 Translate, verify, and explain are separate calls so a slow LLM never blocks translation.
 

@@ -166,6 +166,25 @@ class StaticAssetsTest {
     }
 
     @Test
+    void fileUploadAndDownloadControlsArePresent() throws IOException {
+        String html = file("index.html");
+        assertThat(html).containsPattern("<button[^>]*id=\"open-file\"[^>]*aria-label=\"Open .cbl file[^\"]*\"[^>]*>Open .cbl file</button>");
+        assertThat(html).contains("<input type=\"file\" id=\"file-input\" accept=\".cbl,.cob,.cobol,.txt\"");
+        assertThat(html.indexOf("id=\"open-file\"")).isGreaterThan(html.indexOf("id=\"sample-select\""))
+                .isLessThan(html.indexOf("id=\"cobol\""));
+        assertThat(html).containsPattern("<button[^>]*id=\"download-java\"[^>]*disabled[^>]*>Download .java</button>");
+        assertThat(html).contains("<a href=\"/download/seance-runtime.jar\" download=\"seance-runtime.jar\"");
+        assertThat(html).contains("<summary>How to run</summary>", "MIT licensed");
+        String js = file("app.js");
+        assertThat(js).contains("const MAX_FILE_BYTES = 50 * 1024;", "readAsText(file, 'UTF-8')", "'\\uFFFD'",
+                "'\\t'", "URL.createObjectURL(new Blob(", "URL.revokeObjectURL(url)",
+                "a.download = `${state.className}.java`", "javac -cp seance-runtime.jar ${name}.java",
+                "java -cp seance-runtime.jar:. ${name}", "java -cp \"seance-runtime.jar;.\" ${name}");
+        // Size is checked before the file is read.
+        assertThat(js.indexOf("file.size > MAX_FILE_BYTES")).isPositive().isLessThan(js.indexOf("reader.readAsText"));
+    }
+
+    @Test
     void explanationPanelIsLabelledAndCarriesTheNote() throws IOException {
         String html = file("index.html");
         assertThat(html).contains(">AI-generated<");

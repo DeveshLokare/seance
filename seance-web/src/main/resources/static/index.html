@@ -19,20 +19,24 @@
     <div class="sample-picker">
       <label for="sample-select">Sample program</label>
       <select id="sample-select"></select>
+      <button type="button" id="open-file"
+              aria-label="Open .cbl file: load a COBOL file from your computer (.cbl, .cob, .cobol or .txt, up to 50 KB)">Open .cbl file</button>
+      <input type="file" id="file-input" accept=".cbl,.cob,.cobol,.txt" tabindex="-1" aria-hidden="true" hidden>
       <p class="sample-description" id="sample-description"></p>
     </div>
   </header>
 
   <main>
-    <p class="intro">Paste COBOL or pick a sample, press <strong>Summon</strong> to translate it to Java,
+    <p class="intro">Paste COBOL, pick a sample, or open a file (or drop one onto the editor), press <strong>Summon</strong> to translate it to Java,
       then <strong>Verify</strong> to run both against GnuCOBOL on generated inputs.</p>
 
     <div class="panes">
       <section class="pane" aria-labelledby="cobol-heading">
         <div class="pane-head">
           <h2 id="cobol-heading">COBOL</h2>
+          <span class="file-name" id="cobol-file" hidden></span>
         </div>
-        <div class="editor" id="editor">
+        <div class="editor" id="editor" data-drop-label="Drop the COBOL file to open it">
           <div class="gutter" id="cobol-gutter" aria-hidden="true"></div>
           <div class="editor-body">
             <div class="backdrop" aria-hidden="true">
@@ -49,6 +53,7 @@
           <span class="loading" id="summon-loading" hidden>Summoning…</span>
         </div>
         <div class="message error" id="translate-error" role="alert" hidden></div>
+        <div class="message" id="file-message" role="status" hidden></div>
       </section>
 
       <section class="pane" aria-labelledby="java-heading">
@@ -61,6 +66,18 @@
           <p class="placeholder" id="java-placeholder">The Java translation appears here after Summon.</p>
         </div>
         <ul class="warnings" id="warnings" aria-label="Translation warnings" hidden></ul>
+        <div class="actions java-actions">
+          <button type="button" id="download-java" disabled aria-describedby="download-java-hint"
+                  aria-label="Download .java: save the generated Java as a file">Download .java</button>
+          <a href="/download/seance-runtime.jar" download="seance-runtime.jar" id="download-runtime">Download runtime jar</a>
+          <span class="hint" id="download-java-hint">Available after a successful Summon.</span>
+        </div>
+        <details class="how-to-run">
+          <summary>How to run</summary>
+          <p>Put the <code>.java</code> file and <code>seance-runtime.jar</code> in one folder (Java 21), then:</p>
+          <pre class="commands"><code id="run-commands"></code></pre>
+          <p class="note">The runtime jar is MIT licensed, like the rest of Séance.</p>
+        </details>
       </section>
     </div>
 

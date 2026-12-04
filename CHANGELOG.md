@@ -6,6 +6,11 @@ accumulate under **Unreleased** until the first tagged version. Numbers in paren
 `cobol-parser` task IDs.
 
 ## [Unreleased]
+### Added (open a file, download the Java)
+- COBOL editor: **Open .cbl file** next to the sample picker, and drag and drop onto the editor (dashed highlight). Accepts `.cbl`, `.cob`, `.cobol` and `.txt` up to 50 KB (checked before reading), read as UTF-8; warns about invalid UTF-8 (other encodings such as EBCDIC are not supported) and about tab characters, without changing the text. Opening a file asks before replacing edited text, clears the previous Java, explanation and verification, and shows the file name in the editor header.
+- Java panel: **Download .java** (`<className>.java`, UTF-8, LF, exactly the displayed text, through a Blob URL that is revoked afterwards), enabled only after a successful Summon and disabled again once the COBOL changes; **Download runtime jar** and a "How to run" section with the `javac` and `java` commands.
+- `GET /download/seance-runtime.jar`: the jar at `SEANCE_RUNTIME_JAR` as an `application/java-archive` attachment, cacheable for an hour with `Last-Modified`; 404 with an error body when the file is missing; not rate limited. The smoke-test scripts check it.
+- `docs/UI-CHECKLIST.md`: manual checks for opening files and downloading.
 ### Added (test cases view)
 - `seance-core`: `VerificationReport.runRecords()`, one `RunRecord` per executed run in order (index, input lines, outcome MATCHED / MISMATCHED / TIMEOUT / CRASHED / INCONCLUSIVE, the comparison the counts are made of, and details: both run kinds, outputs, `truncated`, first differing line, per-run milliseconds). Each output is cut to 100 lines and 4 KB, a MATCHED run stores its output once, and after about 1 MB the remaining runs keep only index, input and outcome (`detailsOmitted`). Verification behaviour, verdicts, counts, failures and the minimal counterexample are unchanged; the old `VerificationReport` constructor still works and gives an empty list.
 - `POST /api/verify` and `/api/haunt` return `runRecords`; the schema is in the README.

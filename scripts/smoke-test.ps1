@@ -60,4 +60,21 @@ $r = Send 'explain' 'POST' '/api/explain' @{ source = $source }
 if ($r.Status -ne 200) { Fail "explain (HTTP $($r.Status))" }
 if ($r.Json.status -ne 'OK') { Fail "explain (status is $($r.Json.status), not OK)" }
 
+# The runtime jar for downloaded Java: HTTP 200, a jar attachment, and a zip body (starts with "PK").
+$jar = $null
+$elapsed = Measure-Command {
+    try {
+        $jar = Invoke-WebRequest -Uri "$base/download/seance-runtime.jar" -Method GET -UseBasicParsing -TimeoutSec 60
+    } catch {
+        Fail "runtime jar ($($_.Exception.Message))"
+    }
+}
+Write-Output ("runtime jar: HTTP {0} in {1:N3} s" -f [int]$jar.StatusCode, $elapsed.TotalSeconds)
+if ([int]$jar.StatusCode -ne 200) { Fail "runtime jar (HTTP $([int]$jar.StatusCode))" }
+if ((@($jar.Headers['Content-Type']) -join '') -notlike 'application/java-archive*') { Fail 'runtime jar (content type)' }
+if ((@($jar.Headers['Content-Disposition']) -join '') -ne 'attachment; filename="seance-runtime.jar"') {
+    Fail 'runtime jar (not an attachment)'
+}
+$bytes = $jar.RawContentStream.ToArray()
+if ($bytes.Length -lt 2 -or $bytes[0] -ne 0x50 -or $bytes[1] -ne 0x4B) { Fail 'runtime jar (not a jar)' }
 Write-Output "All smoke checks passed for $base"
