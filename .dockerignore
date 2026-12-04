@@ -1,0 +1,8 @@
+**/target/
+.git/
+deploy/.env
+**/.jqwik-database
+.idea/
+.vscode/
+*.iml
+.kiro/

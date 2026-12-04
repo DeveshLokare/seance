@@ -1,0 +1,32 @@
+# Maven build output
+target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# VS Code
+.vscode/
+
+# Compiled classes
+*.class
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# jqwik example database
+.jqwik-database
+# Deployment secrets (copy of deploy/.env.example)
+deploy/.env
+# Any other environment files; the committed templates stay tracked
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example

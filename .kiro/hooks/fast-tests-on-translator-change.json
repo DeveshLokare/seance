@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "fast-tests-on-translator-change",
+      "trigger": "PostFileSave",
+      "description": "Runs the fast (no cobc, no slow) tests for seance-runtime and seance-core after a Java file in the translator package or the runtime is saved.",
+      "matcher": "(^|[\\\\/])seance-(core[\\\\/]src[\\\\/]main[\\\\/]java[\\\\/]dev[\\\\/]seance[\\\\/]core[\\\\/]translate|runtime[\\\\/]src)[\\\\/].*\\.java$",
+      "action": {
+        "type": "command",
+        "command": "mvn -q -o test -pl seance-runtime,seance-core -DexcludedGroups=cobc,slow",
+        "timeout": 300
+      },
+      "enabled": true
+    }
+  ]
+}
