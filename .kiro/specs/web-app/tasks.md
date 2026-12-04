@@ -278,12 +278,12 @@ Rules for every task:
     - Run `scripts/test-in-docker` in the Default_Tier and confirm the `@Tag("cobc")` suite still fits the budget of about 5 minutes
     - _Requirements: 5.1, 5.2, 15.8, 32.3, 32.4_
 
-- [-] 15. Measurements, thorough tier, and project records
+- [x] 15. Measurements, thorough tier, and project records
   - [x] 15.1 Measure peak memory under two concurrent verifications
     - With the Compose_Stack (locally or on the Target_Host), run two `/api/verify` requests of 50 runs of the largest Bundled_Sample at the same time; record the peak memory and peak PIDs of the `seance` container from `docker stats` in the "Measurements" section of `docs/DEPLOY.md`
     - _Requirements: 23.6, 23.9, 28.4_
 
-  - [-] 15.2 Record the performance measurements
+  - [x] 15.2 Record the performance measurements
     - On the Target_Host (the user deploys with `docs/DEPLOY.md`; ask the user for access or for the smoke-test output if needed): page load time and static asset size, translate time per Bundled_Sample, verify time with 50 runs per sample, two concurrent 50-run verifications, and the 100-run time of each sample; record them in `docs/DEPLOY.md` and `KIRO_NOTES.md`. If the live host is not available, record local numbers, mark the live ones as pending, and tell the user
     - _Requirements: 28.4, 30.1, 30.2, 30.3, 30.4, 30.5_
 
@@ -295,28 +295,28 @@ Rules for every task:
     - `MEMORY.md`, `CHANGELOG.md`, and `KIRO_NOTES.md` with the web app, the deployment, the measurements, and the bugs found; check that `structure.md` and `tech.md` match the code and fix any difference
     - _Requirements: 34.1, 34.2_
 
-- [ ] 16. Haunt the Java (Could, last implementation item)
+- [-] 16. Haunt the Java (Could, last implementation item)
   - **Gate:** start this task only after tasks 1 to 15 are complete and every requirement from 1 to 32 works on the live URL; confirm with the user first. Do not mark it done until the haunt endpoint is deployed and the smoke test passes on the live URL.
   - **Hard constraint:** `/api/haunt` never accepts Java source from the client. The request is only `{ source, runs?, seed? }`; any other field (for example `java`, `javaSource`, `mutant`, even when `null`) gives 400. The server translates the COBOL itself, selects one Mutant with the Seed, and verifies it, with the same guards as `/api/verify`.
-  - [ ] 16.1 Add the core seam
+  - [x] 16.1 Add the core seam
     - Move `JavaMutator` from `seance-core/src/test/java` to `seance-core/src/main/java/dev/seance/core/verify/`, same package; make the class, `Operator`, `Mutant`, and `mutants(String, Operator)` public; add `all(String)` returning `ARITHMETIC`, then `DECIMAL_LITERAL`, then `COMPARISON` mutants
     - Move the body of `Verifier.verify` into a private method taking a `Function<TranslationResult, String>`; `verify` passes `TranslationResult::javaSource`; add `verifyMutant(cobolSource, options, mutant)` that throws `IllegalArgumentException` unless the mutant is in `JavaMutator.all` of the server's own translation; no public core method takes raw Java text
     - Tests: the existing `Verifier`, `JavaMutatorTest`, and mutation-property suites pass unchanged; `VerifierTest.verifyMutantRejectsForeignMutant` (a foreign mutant throws and the Cobc_Stand_In log is unchanged); move `JavaMutator` to the `verify/` main list in `structure.md`
     - _Requirements: 33.2, 33.3, 33.8_
 
-  - [ ] 16.2 Implement `/api/haunt`
+  - [x] 16.2 Implement `/api/haunt`
     - `RequestReader.rejectUnknownFields(body, {"source", "runs", "seed"})` first, with the field name truncated to 64 characters and control characters escaped; then `source`, `SourceGuard`, `runs`, `seed` (a new random long when absent, returned in `seed`); `Seance.translate`; `JavaMutator.all`; empty → `NothingToHauntException` (422, Verifier not called); mutant index from `new SplittableRandom(seed)`; `verifier.verifyMutant`; BUSY → 429
     - `HauntController` and the `mutation` object (`operator`, 1-based Java `line`, `original`, `mutated`) added to the verify response; `RateLimitFilter` counts `/api/haunt` in the verify bucket
     - Add `POST /api/haunt` to the HTTP API section of `structure.md`
     - _Requirements: 33.2, 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 33.9_
 
-  - [ ] 16.3 Write the haunt tests
+  - [x] 16.3 Write the haunt tests
     - MockMvc with a mocked `Verifier` and `Mockito.mockStatic(Seance.class)`: `java`, `javaSource`, `mutant`, and `"java": null` give 400 naming the field with no Translator or Verifier call; a program with no mutation site gives 422 without a Verifier call; 413 and bad `runs`/`seed` give the same errors as `/api/verify`; BUSY gives 429; the same source and seed select the same mutant and several seeds reach more than one; haunt and verify requests share one rate-limit bucket
     - `CobcGuardTest`: `/api/haunt` with `CALL "SYSTEM"` gives 422 and zero new Cobc_Call_Log lines; a body with a `java` field gives 400 and zero new lines
     - `HauntIntegrationTest`, `@Tag("cobc")`: haunting a Bundled_Sample returns a `mutation` object and a verdict other than PASSED
     - _Requirements: 33.4, 33.5, 33.6, 33.7, 33.8, 33.9, 33.10_
 
-  - [ ] 16.4 Add the UI button, redeploy, and update the records
+  - [-] 16.4 Add the UI button, redeploy, and update the records
     - A "Haunt the Java" button in the Verification_Panel sending the editor text, the selected run count, and no Java; the original and mutated Java lines shown side by side above the verdict
     - `StaticAssetsTest`: the button has an accessible name and the haunt request body built in `app.js` holds only `source` and `runs`
     - Run `scripts/test-in-docker` in the Default_Tier, redeploy, run the smoke test on the live URL, and add the haunt endpoint to `CHANGELOG.md`, `KIRO_NOTES.md`, and `MEMORY.md`

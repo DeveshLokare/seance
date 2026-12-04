@@ -72,6 +72,11 @@ public class ApiExceptionHandler {
         return ErrorResponses.entity(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    @ExceptionHandler(NothingToHauntException.class)
+    ResponseEntity<ErrorBody> nothingToHaunt(NothingToHauntException e) {
+        return ErrorResponses.entity(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+    }
+
     @ExceptionHandler(BusyException.class)
     ResponseEntity<ErrorBody> busy(BusyException e) {
         HttpHeaders headers = new HttpHeaders();

@@ -6,12 +6,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Test-side mutation of generated Java: every mutant changes exactly one site. Comment lines and text inside
- * string literals are never mutated.
+ * Single-site mutation of generated Java: every mutant changes exactly one site. Comment lines and text inside
+ * string literals are never mutated. Used by the mutation properties and by "Haunt the Java", which verifies one
+ * mutant of the server's own translation ({@link Verifier#verifyMutant}); it never handles Java from a client.
  */
-final class JavaMutator {
+public final class JavaMutator {
 
-    enum Operator {
+    /** The kinds of mutation. */
+    public enum Operator {
         /** {@code .add(} to {@code .subtract(}, {@code .subtract(} to {@code .add(}, {@code .multiply(} to {@code .add(}. */
         ARITHMETIC,
         /** The last digit of a {@code CobolMath.decimal("...")} literal. */
@@ -21,7 +23,7 @@ final class JavaMutator {
     }
 
     /** One mutant: the operator, its 0-based site number, the 1-based source line, and the mutated source. */
-    record Mutant(Operator operator, int site, int line, String description, String source) {
+    public record Mutant(Operator operator, int site, int line, String description, String source) {
     }
 
     private static final Pattern ARITHMETIC = Pattern.compile("\\.(add|subtract|multiply)\\(");
@@ -31,7 +33,17 @@ final class JavaMutator {
     private JavaMutator() {
     }
 
-    static List<Mutant> mutants(String javaSource, Operator operator) {
+    /** Every mutant of {@code javaSource}: the ARITHMETIC ones, then DECIMAL_LITERAL, then COMPARISON. */
+    public static List<Mutant> all(String javaSource) {
+        List<Mutant> all = new ArrayList<>();
+        for (Operator operator : List.of(Operator.ARITHMETIC, Operator.DECIMAL_LITERAL, Operator.COMPARISON)) {
+            all.addAll(mutants(javaSource, operator));
+        }
+        return List.copyOf(all);
+    }
+
+    /** The mutants of one operator, in source order; {@code site} counts from 0 within the operator. */
+    public static List<Mutant> mutants(String javaSource, Operator operator) {
         List<Mutant> mutants = new ArrayList<>();
         String[] lines = javaSource.split("\n", -1);
         int offset = 0;

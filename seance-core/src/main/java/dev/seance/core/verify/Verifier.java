@@ -8,10 +8,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -78,12 +80,37 @@ public final class Verifier {
      * @throws dev.seance.core.TranslationException        when translation fails
      */
     public VerificationReport verify(String cobolSource, VerifyOptions options) {
+        return verify(cobolSource, options, TranslationResult::javaSource);
+    }
+
+    /**
+     * Verifies a single-site mutant of this program's own translation ("Haunt the Java"). Every step of
+     * {@link #verify} runs in the same order (size limit, translation, cobc and runtime checks, the permits);
+     * the mutant only replaces the Java that is compiled and run. No method of the core accepts other Java text.
+     *
+     * @throws IllegalArgumentException when {@code mutant} is not one of {@link JavaMutator#all} of this
+     *                                  program's translation; checked before cobc is touched
+     * @throws dev.seance.core.SeanceException as {@link #verify}
+     */
+    public VerificationReport verifyMutant(String cobolSource, VerifyOptions options, JavaMutator.Mutant mutant) {
+        Objects.requireNonNull(mutant, "mutant");
+        return verify(cobolSource, options, translation -> {
+            if (!JavaMutator.all(translation.javaSource()).contains(mutant)) {
+                throw new IllegalArgumentException("not a mutant of this program's translation");
+            }
+            return mutant.source();
+        });
+    }
+
+    private VerificationReport verify(String cobolSource, VerifyOptions options,
+                                      Function<TranslationResult, String> javaOf) {
         long start = System.nanoTime();
         int bytes = cobolSource.getBytes(StandardCharsets.UTF_8).length;
         if (bytes > MAX_SOURCE_BYTES) {
             throw new ParseException("Source is larger than the 50 KB limit (" + bytes + " bytes)", 1, 1);
         }
         TranslationResult translation = Seance.translate(cobolSource);
+        String javaSource = javaOf.apply(translation);
         long seed = options.seed().orElseGet(() -> ThreadLocalRandom.current().nextLong());
 
         CobcStatus status = cobc.status();
@@ -101,8 +128,8 @@ public final class Verifier {
                     new JavaRunner(runtimeEntry, launcher, Path.of(System.getProperty("java.home")))::prepare,
                     new InputGenerator(), launcher, () -> cobc.status().version(), Duration.ofSeconds(5),
                     afterClose);
-            VerificationReport report = checker.check(cobolSource, translation.className(),
-                    translation.javaSource(), options, seed);
+            VerificationReport report = checker.check(cobolSource, translation.className(), javaSource, options,
+                    seed);
             LOG.info("verified {}: {} ({} of {} runs, seed {}, {} ms)", translation.className(), report.verdict(),
                     report.runsExecuted(), report.runsRequested(), seed, report.timings().totalMillis());
             return report;

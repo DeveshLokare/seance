@@ -34,6 +34,7 @@ const el = {
   explainLoading: $('explain-loading'),
   runCount: $('run-count'),
   verify: $('verify'),
+  haunt: $('haunt'),
   verifyLoading: $('verify-loading'),
   verifyResult: $('verify-result'),
   announcer: $('announcer'),
@@ -538,24 +539,68 @@ function renderVerdict(data) {
   }
 }
 
-async function verify() {
+const OPERATOR_TEXT = {
+  ARITHMETIC: 'an arithmetic operation was swapped',
+  DECIMAL_LITERAL: 'a decimal constant was changed',
+  COMPARISON: 'a comparison was inverted',
+};
+
+/** The haunted line: the translation's original next to the mutated one, above the verdict. */
+function renderMutation(mutation, verdict) {
+  const box = node('div', 'mutation');
+  box.appendChild(node('h3', 'failure-heading',
+    `Haunted Java line ${mutation.line}: ${OPERATOR_TEXT[mutation.operator] || mutation.operator}`));
+  const grid = node('div', 'mutation-grid');
+  const original = node('div');
+  original.appendChild(node('div', 'facts', 'Original translation'));
+  original.appendChild(node('pre', 'out', mutation.original.trim()));
+  const mutated = node('div');
+  mutated.appendChild(node('div', 'facts', 'Haunted (what was verified)'));
+  const pre = node('pre', 'out');
+  pre.appendChild(node('span', 'ol diff', mutation.mutated.trim()));
+  mutated.appendChild(pre);
+  grid.appendChild(original);
+  grid.appendChild(mutated);
+  box.appendChild(grid);
+  box.appendChild(node('p', null, verdict === 'FAILED'
+    ? 'Caught: the haunted Java no longer matches GnuCOBOL, so verification failed, as it should.'
+    : 'Not caught on these inputs: this change did not alter the output. Try Haunt again for another line.'));
+  return box;
+}
+
+function setVerifyBusy(busy) {
+  el.verify.disabled = busy;
+  el.haunt.disabled = busy;
+  el.verifyLoading.hidden = !busy;
+}
+
+/** Verify (`haunted` false) or Haunt the Java (`haunted` true). Neither sends any Java to the server. */
+async function verify(haunted) {
   const source = el.editor.value;
   const runs = Number(el.runCount.value);
   const seq = ++state.verifySeq;
-  el.verify.disabled = true;
-  el.verifyLoading.hidden = false;
+  setVerifyBusy(true);
   clear(el.verifyResult);
-  const r = await fetchJson('/api/verify', { source, runs });
+  const r = await fetchJson(haunted ? '/api/haunt' : '/api/verify', { source, runs });
   if (seq !== state.verifySeq) return;
-  el.verify.disabled = false;
-  el.verifyLoading.hidden = true;
+  setVerifyBusy(false);
   if (r.ok) {
     renderVerdict(r.data);
-    announce(`Verification ${r.data.verdict}: ${r.data.runsMatched} of ${r.data.runsRequested} runs matched.`);
-  } else if (r.status === 422) {
+    if (r.data.mutation) {
+      el.verifyResult.insertBefore(renderMutation(r.data.mutation, r.data.verdict), el.verifyResult.firstChild);
+      announce(r.data.verdict === 'FAILED'
+        ? `Haunted line ${r.data.mutation.line} was caught: verification failed.`
+        : `Haunted line ${r.data.mutation.line} was not caught on these inputs.`);
+    } else {
+      announce(`Verification ${r.data.verdict}: ${r.data.runsMatched} of ${r.data.runsRequested} runs matched.`);
+    }
+  } else if (r.status === 422 && r.data.line > 0) {
     clearError();
-    setError(r.data.error, r.data.line || 0, r.data.column || 0);
+    setError(r.data.error, r.data.line, r.data.column || 0);
     el.verifyResult.appendChild(node('p', 'message error', 'Fix the error shown under the COBOL editor, then verify again.'));
+  } else if (r.status === 422) {
+    el.verifyResult.appendChild(node('p', 'message error', r.data.error));
+    announce(r.data.error);
   } else {
     const wait = r.status === 429 && r.retryAfter ? ` (retry in ${r.retryAfter} s)` : '';
     el.verifyResult.appendChild(node('p', 'message error', r.data.error + wait));
@@ -643,7 +688,8 @@ el.javaView.addEventListener('keydown', (e) => {
 });
 
 el.summon.addEventListener('click', summon);
-el.verify.addEventListener('click', verify);
+el.verify.addEventListener('click', () => verify(false));
+el.haunt.addEventListener('click', () => verify(true));
 el.select.addEventListener('change', () => loadSample(el.select.value));
 window.addEventListener('resize', () => { measureEditor(); syncScroll(); });
 

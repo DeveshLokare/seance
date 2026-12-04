@@ -2,6 +2,7 @@ package dev.seance.web.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.seance.core.verify.VerifyOptions;
+import java.util.List;
 import java.util.OptionalLong;
 import java.util.regex.Pattern;
 
@@ -27,6 +28,43 @@ public final class RequestReader {
             throw new BadRequestException(ErrorResponses.BAD_BODY);
         }
         return body.get("source").textValue();
+    }
+
+    /**
+     * Rejects the first field of {@code body} that is not in {@code allowed}, whatever its value (even null).
+     * Used by {@code /api/haunt}, which must never accept Java from the client; the other endpoints ignore
+     * unknown fields.
+     */
+    public static void rejectUnknownFields(JsonNode body, java.util.SequencedSet<String> allowed, String endpoint) {
+        if (body == null || !body.isObject()) {
+            throw new BadRequestException(ErrorResponses.BAD_BODY);
+        }
+        java.util.Iterator<String> names = body.fieldNames();
+        while (names.hasNext()) {
+            String name = names.next();
+            if (!allowed.contains(name)) {
+                List<String> quoted = allowed.stream().map(a -> "\"" + a + "\"").toList();
+                String list = String.join(", ", quoted.subList(0, quoted.size() - 1)) + " and "
+                        + quoted.get(quoted.size() - 1);
+                throw new BadRequestException("Unknown field \"" + shown(name) + "\"; " + endpoint
+                        + " accepts only " + list);
+            }
+        }
+    }
+
+    /** A field name as shown in a message: at most 64 characters, control characters escaped. */
+    static String shown(String name) {
+        String cut = name.length() > 64 ? name.substring(0, 64) + "..." : name;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < cut.length(); i++) {
+            char c = cut.charAt(i);
+            if (Character.isISOControl(c) || Character.isSurrogate(c) || c == '"' || c == '\\') {
+                sb.append(String.format("\\u%04x", (int) c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     /** {@code runs}: absent gives {@link VerifyOptions#DEFAULT_RUNS}; otherwise an integer from 1 to 200. */

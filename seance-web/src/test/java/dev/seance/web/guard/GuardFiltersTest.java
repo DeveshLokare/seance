@@ -49,6 +49,24 @@ class GuardFiltersTest {
     void setUp() {
         when(verifier.verify(anyString(), any())).thenReturn(VerifyApiTest.report(Verdict.PASSED, "ok"));
         when(explanations.explain(any())).thenReturn(new ExplanationResult.Unavailable());
+        when(verifier.verifyMutant(anyString(), any(), any()))
+                .thenReturn(VerifyApiTest.report(Verdict.FAILED, "caught"));
+    }
+
+    @Test
+    void hauntAndVerifyShareOneBucket() throws Exception {
+        String source = sourceBody(sample("payroll"));
+        for (int i = 0; i < 5; i++) {
+            assertThat(mvc.perform(postJson("/api/verify", source, "203.0.113.70", null)).andReturn()
+                    .getResponse().getStatus()).isEqualTo(200);
+            assertThat(mvc.perform(postJson("/api/haunt", source, "203.0.113.70", null)).andReturn()
+                    .getResponse().getStatus()).isEqualTo(200);
+        }
+        MvcResult haunt = mvc.perform(postJson("/api/haunt", source, "203.0.113.70", null)).andReturn();
+        assertThat(haunt.getResponse().getStatus()).isEqualTo(429);
+        assertThat(haunt.getResponse().getHeader("Retry-After")).isNotBlank();
+        assertThat(mvc.perform(postJson("/api/verify", source, "203.0.113.70", null)).andReturn()
+                .getResponse().getStatus()).isEqualTo(429);
     }
 
     static MockHttpServletRequestBuilder postJson(String path, String json, String peer, String forwarded) {

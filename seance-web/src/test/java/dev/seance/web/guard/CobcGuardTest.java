@@ -71,6 +71,31 @@ class CobcGuardTest {
         assertThat(standIn.calls()).isEqualTo(before);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "CALL \"SYSTEM\" USING WS-CMD | CALL",
+            "EVALUATE TRUE WHEN OTHER CONTINUE END-EVALUATE | EVALUATE",
+            "OPEN INPUT F1 | OPEN"})
+    void hauntingUnsupportedStatementsGives422AndNeverReachesCobc(String statement, String construct)
+            throws Exception {
+        String source = ApiTestSupport.spliced("payroll", statement);
+        int before = standIn.calls();
+        HttpResponse<String> response = app.post("/api/haunt", JSON.writeValueAsString(Map.of("source", source)));
+        assertThat(response.statusCode()).isEqualTo(422);
+        assertThat(JSON.readTree(response.body()).get("error").textValue()).contains(construct);
+        assertThat(standIn.calls()).isEqualTo(before);
+    }
+
+    @Test
+    void aHauntRequestCarryingJavaGives400AndNeverReachesCobc() throws Exception {
+        int before = standIn.calls();
+        HttpResponse<String> response = app.post("/api/haunt", JSON.writeValueAsString(Map.of(
+                "source", ApiTestSupport.sample("payroll"), "java", "class Payroll { }")));
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(response.body()).get("error").textValue()).contains("\"java\"");
+        assertThat(standIn.calls()).isEqualTo(before);
+    }
+
     @Test
     void anAcceptedProgramReachesTheStandIn() throws Exception {
         int before = standIn.calls();

@@ -88,10 +88,13 @@
         </select>
         <button type="button" id="verify" class="primary"
                 aria-label="Verify: run the COBOL in GnuCOBOL and the Java on the same inputs">Verify</button>
+        <button type="button" id="haunt" class="haunt"
+                aria-label="Haunt the Java: change one line of the translation on purpose and check that verification catches it">Haunt the Java</button>
         <span class="loading" id="verify-loading" hidden>Running both programs…</span>
       </div>
       <p class="hint">Runs the original with GnuCOBOL and the generated Java on the same generated inputs and
-        compares their output.</p>
+        compares their output. <strong>Haunt the Java</strong> lets the server break one line of its own
+        translation first, to show that verification catches it.</p>
       <div id="verify-result"></div>
     </section>
   </main>

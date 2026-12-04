@@ -152,6 +152,20 @@ class StaticAssetsTest {
     }
 
     @Test
+    void hauntButtonIsLabelledAndSendsOnlySourceAndRuns() throws IOException {
+        String html = file("index.html");
+        assertThat(html).containsPattern("<button[^>]*id=\"haunt\"[^>]*aria-label=\"Haunt the Java[^\"]+\"[^>]*>Haunt the Java</button>");
+        assertThat(html.indexOf("id=\"haunt\"")).isGreaterThan(html.indexOf("id=\"verify\""));
+        String js = file("app.js");
+        // The one request to /api/haunt; its body is built from the editor text and the run count only.
+        Matcher call = Pattern.compile("fetchJson\\(([^;]*'/api/haunt'[^;]*)\\);").matcher(js);
+        assertThat(call.find()).isTrue();
+        assertThat(call.group(1)).endsWith("{ source, runs }");
+        assertThat(call.find()).isFalse();
+        assertThat(js).doesNotContainPattern("haunt[^\\n]*java\\s*:");
+    }
+
+    @Test
     void explanationPanelIsLabelledAndCarriesTheNote() throws IOException {
         String html = file("index.html");
         assertThat(html).contains(">AI-generated<");

@@ -27,13 +27,13 @@ seance/
 │       ├── Seance.java, TranslationResult.java, TranslationException.java   # translate(String) facade, result record, error type
 │       ├── translate/             # NameMapper, JavaNames, LocalScope, JavaEmitter, ExpressionEmitter, SourceWriter, MethodSplitter,
 │       │                          # JavaCompilation, CompilationResult, CompilerDiagnostic
-│       ├── verify/                # ProcessLauncher, BoundedCapture, VerificationContext, CobcLookup, CobcRunner, CobcStatus, CobolSession, ProcessRun, HarnessUnavailableException, JavaRunner, JavaSession, HarnessFrames, ProtocolException, InputGenerator (SchemaBuilder, SchemaEntry, InputSchema, LineValidity, NumericDomain, AlphanumericDomain), RunComparator, Verdicts, Shrinker, Verifier, CobolPreparer, JavaPreparer, EquivalenceChecker, VerificationReport (Verdict, ComparisonKind, RunComparison, FailureDetail, ShrunkFailure, Timings), VerifyOptions; OutcomeKind, RunOutcome, TestInput, Preparation, RunSession
+│       ├── verify/                # ProcessLauncher, BoundedCapture, VerificationContext, CobcLookup, CobcRunner, CobcStatus, CobolSession, ProcessRun, HarnessUnavailableException, JavaRunner, JavaSession, HarnessFrames, ProtocolException, InputGenerator (SchemaBuilder, SchemaEntry, InputSchema, LineValidity, NumericDomain, AlphanumericDomain), RunComparator, Verdicts, Shrinker, Verifier, CobolPreparer, JavaPreparer, EquivalenceChecker, VerificationReport (Verdict, ComparisonKind, RunComparison, FailureDetail, ShrunkFailure, Timings), VerifyOptions; OutcomeKind, RunOutcome, TestInput, Preparation, RunSession; JavaMutator (single-site mutants of generated Java: the mutation properties and Verifier.verifyMutant)
 │       └── explain/               # ExplanationService interface, Explanation record, ExplanationRequest, ExplanationResult
 │                                  # (sealed: Explained, Unavailable, DailyLimitReached), NoOpExplanationService
 ├── seance-web/                    # Spring Boot application
 │   └── src/main/
 │       ├── java/dev/seance/web/   # SeanceApplication; api/ (controllers, DTOs, RequestReader, ApiExceptionHandler, ErrorBodyController, ErrorResponses);
-│       │                          # service/ (SourceGuard, SourceLog, Hashes, Redactor, SampleCatalog, VerifyService, ReportMapper, ExplainService, ExplanationCache);
+│       │                          # service/ (SourceGuard, SourceLog, Hashes, Redactor, SampleCatalog, VerifyService, ReportMapper, ExplainService, ExplanationCache, HauntService);
 │       │                          # config/ (SeanceSettings, CoreConfig, LlmConfig, WebConfig); guard/ (SecurityHeadersFilter, RateLimitFilter, RateLimiter,
 │       │                          # ClientIpResolver, BodySizeLimitFilter); llm/ (OpenRouterClient, PromptBuilder, ExplanationParser, ExplanationLimits,
 │       │                          # ModelList, DailyCap, CappedBodyHandler, RegenerateExplanations)
@@ -52,7 +52,7 @@ seance/
 ├── Dockerfile                     # production image: Maven build stage, then eclipse-temurin:21-jdk + gnucobol3, non-root, tini
 ├── README.md
 ├── KIRO_NOTES.md                  # running log of Kiro usage and bugs caught, for the submission write-up
-└── LICENSE                        # not added yet: the license is still to be chosen
+└── LICENSE                        # MIT
 ```
 
 ## Dependency direction
@@ -60,7 +60,7 @@ seance/
 
 ## Test helpers (seance-core, test scope)
 - `dev.seance.core.Tier` (default or thorough tier from `seance.thorough`), `@TieredTries` and `TieredTriesHook` (set a jqwik property's tries per tier; use instead of `@Property(tries = ...)`).
-- `dev.seance.core.verify`: `ChildMain` (a tiny child JVM program), `VerifySupport` (runtime entry, a COBOL program compiled once, checkers), `JavaMutator` (single-site mutants of generated Java for the mutation property).
+- `dev.seance.core.verify`: `ChildMain` (a tiny child JVM program), `VerifySupport` (runtime entry, a COBOL program compiled once, checkers).
 - **Core_Test_Jar**: `seance-core` publishes its test classes as a `test-jar` (`maven-jar-plugin`, goal `test-jar`). `seance-web` uses it at test scope for `Tier`, `TieredTries`, `TieredTriesHook`, `CobcAvailability`, `RepoPaths`, `SampleFiles`, `ProgramArbitraries`, and `TextArbitraries`; the helpers are not copied. Building `seance-web` alone therefore needs `-am` or a prior `mvn install`.
 
 ## Test helpers (seance-web, test scope)
@@ -87,6 +87,7 @@ Every error (status 400 or above) is `{ error, line, column }` (line and column 
 - `POST /api/verify` `{ source, runs? (1–200, default 100), seed? (decimal string) }` → `{ passed, verdict, message, runsRequested, runs, runsMatched, runsMismatched, runsInconclusive, seed (string), cobcVersion, timings{…Millis}, failures[{ run, input[], expected, actual, expectedKind, actualKind, firstDifferenceLine }], shrunk{ …failure fields, candidatesTried, candidatesAccepted, budgetExhausted } | null, diagnostics }`; `passed`, `runs` and `failures` keep their original meaning. BUSY → 429 with `Retry-After: 5`.
 - `POST /api/explain` `{ source }` → `{ status: "OK"|"UNAVAILABLE"|"DAILY_LIMIT", message, origin: "sample"|"cache"|"model"|"none", summary, paragraphs[{ name, explanation }], nameSuggestions{} }` (stored sample explanation first, then the 256-entry cache, then one model call shared by identical concurrent requests)
 - `GET /api/samples` → `[{ id, title, description }]` sorted by id; `GET /api/samples/{id}` → `{ id, source }` (id must match `[a-z0-9]+(-[a-z0-9]+)*`, else 404)
+- `POST /api/haunt` `{ source, runs?, seed? }` → the verify shape plus `mutation{ operator, line, original, mutated }`: the server translates `source`, picks one mutant of its own translation with the seed, and verifies it. Any other field (`java`, `mutant`, …, even null) gives 400; no mutation site gives 422; counted with `/api/verify` by the rate limiter. Java never comes from the client.
 - `GET /api/health` → `{ status: "UP", cobcAvailable, cobcVersion }` (from `CobcRunner.status()`; never compiles)
 
 Translate, verify, and explain are separate calls so a slow LLM never blocks translation.

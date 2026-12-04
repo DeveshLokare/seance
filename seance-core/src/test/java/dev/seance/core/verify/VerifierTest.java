@@ -86,6 +86,31 @@ class VerifierTest {
     // ---- no cobc needed ----
 
     @Test
+    void verifyMutantRejectsForeignMutant() throws Exception {
+        String payroll = dev.seance.core.samples.SampleFiles.read(
+                dev.seance.core.RepoPaths.samples().resolve("payroll.cbl"));
+        String tax = dev.seance.core.samples.SampleFiles.read(
+                dev.seance.core.RepoPaths.samples().resolve("tax-calculator.cbl"));
+        JavaMutator.Mutant foreign = JavaMutator.all(dev.seance.core.Seance.translate(payroll).javaSource()).get(0);
+        CountingLauncher launcher = new CountingLauncher();
+        CobcRunner cobc = new CobcRunner(System.getenv("PATH"), launcher, System.getProperty("os.name"));
+        Verifier verifier = new Verifier(runtimeEntry(), cobc, new Semaphore(2), launcher, ctx -> { });
+
+        // A mutant of another program, and a mutant of this program whose source was altered afterwards.
+        assertThatThrownBy(() -> verifier.verifyMutant(tax, VerifyOptions.defaults(), foreign))
+                .isInstanceOf(IllegalArgumentException.class);
+        JavaMutator.Mutant own = JavaMutator.all(dev.seance.core.Seance.translate(tax).javaSource()).get(0);
+        JavaMutator.Mutant tampered = new JavaMutator.Mutant(own.operator(), own.site(), own.line(),
+                own.description(), own.source() + "\n// extra");
+        assertThatThrownBy(() -> verifier.verifyMutant(tax, VerifyOptions.defaults(), tampered))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Validation still comes first: an unsupported program is a SeanceException, whatever the mutant.
+        assertThatThrownBy(() -> verifier.verifyMutant(SIMPLE.replace("STOP RUN.", "GO TO X."),
+                VerifyOptions.defaults(), own)).isInstanceOf(dev.seance.core.SeanceException.class);
+        assertThat(launcher.starts).as("nothing was started, cobc --version included").hasValue(0);
+    }
+
+    @Test
     void sourceOverFiftyKilobytesIsRejectedBeforeAnythingStarts() throws Exception {
         CountingLauncher launcher = new CountingLauncher();
         CobcRunner cobc = new CobcRunner(System.getenv("PATH"), launcher, System.getProperty("os.name"));

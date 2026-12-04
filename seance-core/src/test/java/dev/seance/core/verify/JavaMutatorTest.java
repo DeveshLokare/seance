@@ -65,6 +65,21 @@ class JavaMutatorTest {
     }
 
     @Test
+    void allListsArithmeticThenDecimalThenComparisonMutants() {
+        List<Mutant> all = JavaMutator.all(SOURCE);
+        assertThat(all).hasSize(8);
+        assertThat(all).extracting(Mutant::operator).containsExactly(Operator.ARITHMETIC, Operator.ARITHMETIC,
+                Operator.ARITHMETIC, Operator.DECIMAL_LITERAL, Operator.DECIMAL_LITERAL, Operator.COMPARISON,
+                Operator.COMPARISON, Operator.COMPARISON);
+        assertThat(all.subList(0, 3)).isEqualTo(JavaMutator.mutants(SOURCE, Operator.ARITHMETIC));
+        assertThat(JavaMutator.all("int x = 1;")).isEmpty();
+        // A single-site mutation never adds or removes lines.
+        for (Mutant m : all) {
+            assertThat(m.source().split("\n", -1)).hasSameSizeAs(SOURCE.split("\n", -1));
+        }
+    }
+
+    @Test
     void everySampleHasMutantsAndEveryMutantCompiles() throws Exception {
         int total = 0;
         for (Path sample : SampleFiles.cblFiles()) {

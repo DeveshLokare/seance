@@ -14,7 +14,7 @@ explanation panel and name suggestions, which the UI labels as AI-generated.
 ![Screenshot of Séance: COBOL on the left, Java on the right, verification below](docs/screenshot.png)
 <!-- Screenshot placeholder: add docs/screenshot.png -->
 
-**Live demo:** _link to be added after deployment_
+**Live demo:** <https://200.97.177.16.sslip.io/>
 
 ## Quick start
 
@@ -67,6 +67,7 @@ verifier; no Spring), `seance-web` (Spring Boot API and the static UI). The HTTP
 | `POST /api/translate` `{ source }` | Java, class name, warnings, COBOL-to-Java names |
 | `POST /api/verify` `{ source, runs?, seed? }` | verdict, run counts, seed, failures, minimal counterexample |
 | `POST /api/explain` `{ source }` | summary, paragraph explanations, name suggestions (AI-generated) |
+| `POST /api/haunt` `{ source, runs?, seed? }` | "Haunt the Java": verifies one deliberately broken line of the server's own translation, to show the checker catches it (never accepts Java) |
 | `GET /api/samples`, `GET /api/samples/{id}` | the bundled sample programs |
 | `GET /api/health` | app status and GnuCOBOL availability |
 

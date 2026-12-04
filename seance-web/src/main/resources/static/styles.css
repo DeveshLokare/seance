@@ -318,6 +318,14 @@ pre.out {
 pre.out .diff { background: var(--error-bg); color: var(--text); }
 pre.out .ol { display: block; min-height: 1.45em; }
 
+button.haunt { border-color: var(--amber); color: var(--amber); }
+button.haunt:hover:not(:disabled) { background: var(--panel); }
+.mutation { border: 1px dashed var(--amber); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.mutation-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
+@media (max-width: 899px) {
+  .mutation-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 details { margin-top: 0.75rem; }
 summary { cursor: pointer; color: var(--muted); }
 details pre { white-space: pre-wrap; font: 12px/1.45 var(--mono); max-height: 20rem; overflow: auto; }
