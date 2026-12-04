@@ -1,0 +1,13 @@
+{
+  "sourceSha256" : "acc1e63ebe79acdd5a0403c231b72da6a2b84700e1d7f056b284d68de20f710d",
+  "summary" : "This COBOL program calculates simple interest on a loan. It prompts the user for principal amount, annual interest rate (as a percentage), and number of years, then computes the interest and total amount due.",
+  "paragraphs" : [ {
+    "name" : "MAIN-PARA",
+    "explanation" : "Displays the program title, prompts for and accepts the principal, annual rate, and years from the user. Computes interest as principal * rate * years / 100 with rounding, adds principal to interest for the total, then displays both results before terminating."
+  } ],
+  "nameSuggestions" : {
+    "WS-RATE" : "annualRatePercent",
+    "WS-TOTAL" : "totalAmount",
+    "MAIN-PARA" : "calculateInterest"
+  }
+}

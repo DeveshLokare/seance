@@ -1,0 +1,19 @@
+{
+  "sourceSha256" : "2b4bbc8b978565075ac302c5b0b1a8601667f4393ad4211b8b17c122c939f87f",
+  "summary" : "The program reads three numeric scores, validates they are not over 100, computes the total and rounded average, assigns a letter grade (A–F) using nested thresholds, sets a remark (EXCELLENT, PASSED, or NEEDS IMPROVEMENT) based on the grade and average, warns if no scores were entered, and finally displays the average, grade, and remark.",
+  "paragraphs" : [ {
+    "name" : "MAIN-PARA",
+    "explanation" : "Accepts three scores, warns if any exceed 100, adds them into a total, divides by the constant subject count (3) to get a rounded average, then uses a cascading IF/ELSE chain to assign a letter grade (A for ≥90, B for ≥80, C for ≥70, D for ≥60, F for <60). A second IF block sets a remark: EXCELLENT for A/B, PASSED for C/D (provided the average is not below 60), otherwise NEEDS IMPROVEMENT. If the total is zero or negative it prints a warning, then always prints the average, grade, and remark before stopping."
+  } ],
+  "nameSuggestions" : {
+    "WS-SCORE-1" : "score1",
+    "WS-SCORE-2" : "score2",
+    "WS-SCORE-3" : "score3",
+    "WS-TOTAL" : "totalScore",
+    "WS-AVERAGE" : "averageScore",
+    "WS-GRADE" : "letterGrade",
+    "WS-REMARK" : "remark",
+    "WS-SUBJECTS" : "subjectCount",
+    "MAIN-PARA" : "run"
+  }
+}

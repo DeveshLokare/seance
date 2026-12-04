@@ -1,0 +1,9 @@
+{
+  "sourceSha256" : "0af08d33ca56a07bb59f0a6b88b3859cc7fcd44d70efff31896286cee30de660",
+  "summary" : "The program calculates an employee's payroll by accepting name, hours worked, and hourly rate. It computes regular and overtime pay (time-and-a-half for hours over 40), sums them for gross pay, applies a 12% deduction, and displays the resulting net pay or a no-pay message.",
+  "paragraphs" : [ {
+    "name" : "MAIN-PARA",
+    "explanation" : "Prompts for and accepts employee name, hours worked, and hourly rate. Calculates regular and overtime hours and pay using a 40-hour threshold and 1.5x overtime multiplier. Computes gross pay, a 12% deduction, and net pay, then displays all pay components and either the net pay or a zero-pay notice."
+  } ],
+  "nameSuggestions" : { }
+}

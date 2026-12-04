@@ -1,0 +1,15 @@
+{
+  "sourceSha256" : "1e47d573718b85dde43bbea58ffc5af6083af5ca2ce2c3b2c1cc6d12f945040b",
+  "summary" : "The program calculates compound interest by reading principal, annual rate, and years from the user, computing the growth factor (1 + rate/100), applying compounding through repeated multiplication for each year, then displaying the final balance and interest earned.",
+  "paragraphs" : [ {
+    "name" : "READ-INPUT",
+    "explanation" : "Prompts for and accepts the principal amount, annual interest rate as a percentage, and number of years (0-9) from the user."
+  }, {
+    "name" : "APPLY-ONE-YEAR",
+    "explanation" : "Multiplies the accumulated compounding factor by the growth factor to apply one year of compounding."
+  }, {
+    "name" : "SHOW-YEARS",
+    "explanation" : "Displays each compounded year number from 1 up to the specified number of years."
+  } ],
+  "nameSuggestions" : { }
+}

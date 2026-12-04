@@ -1,0 +1,21 @@
+{
+  "sourceSha256" : "f76c6719ca986c487c07b1a57fcc73f8bc39cb2ba9b94e1e3385835b1265b839",
+  "summary" : "This COBOL program calculates progressive income tax based on annual income and number of dependents. It applies a dependent allowance, computes tax using three brackets (10%, 20%, 30%), adds a bracket-based surcharge, and outputs annual tax, monthly withholding, effective rate, and a visual bracket indicator.",
+  "paragraphs" : [ {
+    "name" : "MAIN-PARA",
+    "explanation" : "Orchestrates the entire tax calculation: reads input, adds dependent allowances, computes taxable income, delegates tax calculation, applies surcharge adjustments, computes monthly withholding and effective rate, then displays all results with a star-based bracket visualization."
+  }, {
+    "name" : "READ-INPUT",
+    "explanation" : "Prompts for and accepts the annual income and number of dependents from the user via console input."
+  }, {
+    "name" : "ADD-ALLOWANCE",
+    "explanation" : "Adds a fixed per-dependent allowance amount (2500) to the total allowance; called once per dependent."
+  }, {
+    "name" : "CALC-TAX",
+    "explanation" : "Calculates tax using three progressive brackets: 10% on first 40,000, 20% on 40,000-100,000, 30% above 100,000, and sets a bracket identifier (1, 2, or 3) for later surcharge computation."
+  }, {
+    "name" : "SHOW-STAR",
+    "explanation" : "Displays a single asterisk without newline; invoked repeatedly by MAIN-PARA to print one star per bracket level."
+  } ],
+  "nameSuggestions" : { }
+}

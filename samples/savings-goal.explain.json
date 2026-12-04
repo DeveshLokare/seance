@@ -1,0 +1,17 @@
+{
+  "sourceSha256" : "d781b85535dabfc39527e2b459e9cf6a9041cab1efcf927755eac15833608c9e",
+  "summary" : "The program calculates how many months of regular deposits plus monthly compound interest are needed to reach a savings goal, up to a maximum of 600 months. It prompts the user for the goal amount, monthly deposit, and annual interest rate, then iteratively applies interest and deposits until the goal is met or the month limit is reached. Finally, it reports whether the goal was achieved and displays a brief encouragement message three times.",
+  "paragraphs" : [ {
+    "name" : "MAIN-PARA",
+    "explanation" : "This paragraph drives the overall flow: it collects the savings goal, monthly deposit, and annual rate from the user, converts the annual rate to a monthly rate, then repeatedly calls SAVE-ONE-MONTH until the balance meets or exceeds the goal or 600 months elapse. After the loop, it computes the shortfall, prints whether the goal was reached, runs a fixed three-iteration loop to display 'KEEP SAVING' with a counter, and shows the final balance."
+  }, {
+    "name" : "SAVE-ONE-MONTH",
+    "explanation" : "This paragraph performs one month of savings growth: it calculates interest on the current balance using the monthly rate, adds both the monthly deposit and the interest to the balance, and increments the month counter."
+  } ],
+  "nameSuggestions" : {
+    "WS-MONTH-RATE" : "monthlyInterestRate",
+    "WS-SHORTFALL" : "goalShortfall",
+    "WS-COUNTER" : "encouragementCounter",
+    "WS-MAX-MONTHS" : "maxMonths"
+  }
+}

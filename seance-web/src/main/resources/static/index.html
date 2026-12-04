@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Séance: talk to your dead code</title>
+  <meta name="description" content="Séance translates COBOL into readable Java 21, explains it, and proves the translation matches GnuCOBOL.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="candle" id="candle" aria-hidden="true"><span class="flame"></span></span>
+      <h1>Séance</h1>
+      <p class="tagline">Talk to your dead code</p>
+    </div>
+    <div class="sample-picker">
+      <label for="sample-select">Sample program</label>
+      <select id="sample-select"></select>
+      <p class="sample-description" id="sample-description"></p>
+    </div>
+  </header>
+
+  <main>
+    <p class="intro">Paste COBOL or pick a sample, press <strong>Summon</strong> to translate it to Java,
+      then <strong>Verify</strong> to run both against GnuCOBOL on generated inputs.</p>
+
+    <div class="panes">
+      <section class="pane" aria-labelledby="cobol-heading">
+        <div class="pane-head">
+          <h2 id="cobol-heading">COBOL</h2>
+        </div>
+        <div class="editor" id="editor">
+          <div class="gutter" id="cobol-gutter" aria-hidden="true"></div>
+          <div class="editor-body">
+            <div class="backdrop" aria-hidden="true">
+              <div class="bar line-bar" id="cobol-highlight" hidden></div>
+              <div class="bar error-bar" id="cobol-error-bar" hidden></div>
+            </div>
+            <textarea id="cobol" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"
+                      aria-label="COBOL source" aria-describedby="translate-error"></textarea>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" id="summon" class="primary"
+                  aria-label="Summon: translate the COBOL to Java">Summon</button>
+          <span class="loading" id="summon-loading" hidden>Summoning…</span>
+        </div>
+        <div class="message error" id="translate-error" role="alert" hidden></div>
+      </section>
+
+      <section class="pane" aria-labelledby="java-heading">
+        <div class="pane-head">
+          <h2 id="java-heading">Java</h2>
+          <span class="badge stale" id="java-stale" hidden>Out of date: press Summon</span>
+        </div>
+        <div class="code java-view" id="java-view" tabindex="0" role="region"
+             aria-label="Generated Java. Use the Up and Down keys to move between lines.">
+          <p class="placeholder" id="java-placeholder">The Java translation appears here after Summon.</p>
+        </div>
+        <ul class="warnings" id="warnings" aria-label="Translation warnings" hidden></ul>
+      </section>
+    </div>
+
+    <section class="panel explain-panel" id="explain-panel" aria-labelledby="explain-heading">
+      <div class="pane-head">
+        <h2 id="explain-heading">Explanation</h2>
+        <span class="badge ai">AI-generated</span>
+        <span class="loading" id="explain-loading" hidden>Consulting the spirits…</span>
+      </div>
+      <div id="explain-body">
+        <p class="placeholder">A plain-English explanation appears here after Summon.</p>
+      </div>
+      <p class="note">Explanations by a free model via OpenRouter. Don't paste confidential code.</p>
+    </section>
+
+    <section class="panel verify-panel" id="verify-panel" aria-labelledby="verify-heading">
+      <div class="pane-head">
+        <h2 id="verify-heading">Verify</h2>
+        <label for="run-count">Runs</label>
+        <select id="run-count">
+          <option value="10">10</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+          <option value="200">200</option>
+        </select>
+        <button type="button" id="verify" class="primary"
+                aria-label="Verify: run the COBOL in GnuCOBOL and the Java on the same inputs">Verify</button>
+        <span class="loading" id="verify-loading" hidden>Running both programs…</span>
+      </div>
+      <p class="hint">Runs the original with GnuCOBOL and the generated Java on the same generated inputs and
+        compares their output.</p>
+      <div id="verify-result"></div>
+    </section>
+  </main>
+
+  <div class="visually-hidden" id="announcer" aria-live="polite"></div>
+</body>
+</html>
