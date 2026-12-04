@@ -3,6 +3,8 @@ package dev.seance.web.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.seance.core.RepoPaths;
 import dev.seance.core.SeanceException;
 import dev.seance.core.explain.Explanation;
 import dev.seance.core.explain.ExplanationRequest;
@@ -10,6 +12,10 @@ import dev.seance.core.explain.ExplanationResult;
 import dev.seance.core.explain.ExplanationService;
 import dev.seance.web.api.ApiTestSupport;
 import dev.seance.web.api.ExplainResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,15 +56,25 @@ class ExplainServiceTest {
         return new ExplanationResult.Explained(new Explanation(summary, List.of(), new LinkedHashMap<>()));
     }
 
+    /** The stored explanation, read straight from {@code samples/<id>.explain.json} (not through the catalog). */
+    static Explanation storedExplanation(String id) throws IOException {
+        Path file = RepoPaths.samples().resolve(id + ".explain.json");
+        SampleCatalog.SampleExplanationFile stored = new ObjectMapper().readValue(
+                Files.readString(file, StandardCharsets.UTF_8), SampleCatalog.SampleExplanationFile.class);
+        return new Explanation(stored.summary(), stored.paragraphs(), stored.nameSuggestions());
+    }
+
     @Test
-    void aSampleWithCrlfLineEndingsMatchesItsSampleExplanation() {
+    void aSampleWithCrlfLineEndingsMatchesItsSampleExplanation() throws IOException {
         CountingService service = new CountingService(n -> explained("model"));
         ExplainService explain = new ExplainService(SAMPLES, service);
         String crlf = ApiTestSupport.sample("payroll").replace("\r\n", "\n").replace("\n", "\r\n");
         ExplainResponse response = explain.explain(crlf);
-        assertThat(response.status()).isEqualTo("OK");
-        assertThat(response.origin()).isEqualTo("sample");
-        assertThat(response.summary()).contains("time and a half");
+        Explanation stored = storedExplanation("payroll");
+        // Compares with the stored file as a whole, so the test does not depend on the AI-written wording.
+        assertThat(response).isEqualTo(ExplainResponse.ok(stored, "sample"));
+        assertThat(List.copyOf(response.nameSuggestions().keySet()))
+                .isEqualTo(List.copyOf(stored.nameSuggestions().keySet()));
         assertThat(service.calls).hasValue(0);
     }
 
