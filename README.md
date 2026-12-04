@@ -11,7 +11,7 @@ generated Java on the same generated inputs and compares their output, run by ru
 The translation is deterministic code, never LLM output. A language model is used only for the
 explanation panel and name suggestions, which the UI labels as AI-generated.
 
-![Screenshot of Séance: COBOL on the left, Java on the right, verification below](docs/screenshot.png)
+![Screenshot of Séance: COBOL on the left, Java on the right, verification below](docs/Screenshot (322).png)
 <!-- Screenshot placeholder: add docs/screenshot.png -->
 
 **Live demo:** <https://200.97.177.16.sslip.io/>
