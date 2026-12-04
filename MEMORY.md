@@ -16,7 +16,7 @@ History of changes goes in `CHANGELOG.md`; Kiro-usage notes for the submission g
   `InputGenerator.generateAll` is the list version of `generate` (same parameter types otherwise). `JavaSession`'s watchdog is a per-run backstop; an idle child has no deadline. A GnuCOBOL compiler crash is INCONCLUSIVE.
   Property 2 (differential, random programs) has found four bugs; a new run can find more (see KIRO_NOTES).
   The production `Dockerfile` runs the JVM under `tini` for this reason.
-- Spec `.kiro/specs/web-app`: tasks 1 to 14 done; task 15 done (live at https://200.97.177.16.sslip.io/; peak 303 MiB / 67 PIDs, page load 596 ms); task 16 (Haunt the Java) implemented and tested; redeploy (push to main, CI, deploy workflow) and live smoke test pending. Fast tests: 172 runtime + 1076 core + 259 web, 0 failures. Default tier in Docker:
+- Spec `.kiro/specs/web-app`: tasks 1 to 14 done; task 15 done (live at https://200.97.177.16.sslip.io/; peak 303 MiB / 67 PIDs, page load 596 ms); task 16 (Haunt the Java) done and live. All 16 tasks of the web-app spec are complete. A push to main deploys through CI and the deploy workflow in about 4 minutes. Fast tests: 172 runtime + 1076 core + 259 web, 0 failures. Default tier in Docker:
   251 s. `docker build -t seance .` gives a 705 MB image; both smoke-test scripts pass against it.
   - The production image runs the JVM under `tini` (zombie reaping; the design had plain `exec java`).
   - Sample explanations in `samples/*.explain.json` were written by hand (no API key); regenerate

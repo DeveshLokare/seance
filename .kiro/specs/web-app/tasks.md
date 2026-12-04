@@ -295,7 +295,7 @@ Rules for every task:
     - `MEMORY.md`, `CHANGELOG.md`, and `KIRO_NOTES.md` with the web app, the deployment, the measurements, and the bugs found; check that `structure.md` and `tech.md` match the code and fix any difference
     - _Requirements: 34.1, 34.2_
 
-- [-] 16. Haunt the Java (Could, last implementation item)
+- [x] 16. Haunt the Java (Could, last implementation item)
   - **Gate:** start this task only after tasks 1 to 15 are complete and every requirement from 1 to 32 works on the live URL; confirm with the user first. Do not mark it done until the haunt endpoint is deployed and the smoke test passes on the live URL.
   - **Hard constraint:** `/api/haunt` never accepts Java source from the client. The request is only `{ source, runs?, seed? }`; any other field (for example `java`, `javaSource`, `mutant`, even when `null`) gives 400. The server translates the COBOL itself, selects one Mutant with the Seed, and verifies it, with the same guards as `/api/verify`.
   - [x] 16.1 Add the core seam
@@ -316,7 +316,7 @@ Rules for every task:
     - `HauntIntegrationTest`, `@Tag("cobc")`: haunting a Bundled_Sample returns a `mutation` object and a verdict other than PASSED
     - _Requirements: 33.4, 33.5, 33.6, 33.7, 33.8, 33.9, 33.10_
 
-  - [-] 16.4 Add the UI button, redeploy, and update the records
+  - [x] 16.4 Add the UI button, redeploy, and update the records
     - A "Haunt the Java" button in the Verification_Panel sending the editor text, the selected run count, and no Java; the original and mutated Java lines shown side by side above the verdict
     - `StaticAssetsTest`: the button has an accessible name and the haunt request body built in `app.js` holds only `source` and `runs`
     - Run `scripts/test-in-docker` in the Default_Tier, redeploy, run the smoke test on the live URL, and add the haunt endpoint to `CHANGELOG.md`, `KIRO_NOTES.md`, and `MEMORY.md`

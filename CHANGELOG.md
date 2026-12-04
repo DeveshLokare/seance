@@ -11,7 +11,7 @@ accumulate under **Unreleased** until the first tagged version. Numbers in paren
 - Verification: a separate compile timeout for cobc and the Java compile (`SEANCE_COMPILE_TIMEOUT`, default 30 s, 1 to 600); runs keep 5 s each. The Java compile had no limit before. The properties that run real programs use a 20 s per-run timeout.
 - GitHub Actions: CI (fast tests, the cobc suite in Docker, the production image), a weekly thorough tier, and a deploy workflow that deploys the exact commit CI tested.
 
-### Added (web-app, Haunt the Java)
+### Added (web-app, Haunt the Java; live since commit 82db31e)
 - `POST /api/haunt` `{ source, runs?, seed? }` and a "Haunt the Java" button: the server translates the COBOL, picks one single-site mutant of its own translation with the seed, verifies it against GnuCOBOL, and returns the verify shape plus `mutation{ operator, line, original, mutated }`. Any field other than `source`, `runs` and `seed` gives 400, so no Java is ever accepted from the client; a program with no mutation site gives 422; haunt requests share the verify rate limit.
 - `seance-core`: `JavaMutator` moved from test code to `dev.seance.core.verify` (public `Operator`, `Mutant`, `mutants`, new `all`), and `Verifier.verifyMutant(cobol, options, mutant)`, which accepts only a mutant of the program's own translation. `Verifier.verify` now delegates to a shared private method; its behaviour is unchanged.
 
