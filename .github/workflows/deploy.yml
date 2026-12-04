@@ -1,0 +1,107 @@
+# Continuous deployment to the VPS. Off until the repository variable DEPLOY_ENABLED is 'true'.
+# Setup (deploy key, pinned host key, secrets and variables): docs/DEPLOY.md, "Continuous deployment".
+# The OpenRouter key is not a GitHub secret: it lives only in deploy/.env on the server.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    # Automatic: only after a successful CI run for a push to main (never for a pull request).
+    # Manual: only from main.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && (
+        (github.event_name == 'workflow_run'
+          && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.head_branch == 'main')
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - name: Check out the commit CI tested (for the smoke test script)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check settings
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          missing=""
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS SITE_URL; do
+            eval "value=\${$name}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets or variables:$missing (see docs/DEPLOY.md)"
+            exit 1
+          fi
+
+      - name: Write the deploy key and the pinned host key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/deploy_known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/deploy_known_hosts
+
+      - name: Update the server and rebuild the stack
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${VPS_PORT:-22}" \
+            -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts" \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            "$VPS_USER@$VPS_HOST" \
+            'set -e; cd ~/seance && git fetch --all && git reset --hard origin/main && git log -1 --format="Deploying %h %s" && docker compose -f deploy/docker-compose.yml up -d --build'
+
+      - name: Wait for the site to answer
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          for i in $(seq 1 36); do
+            if curl -fsS --max-time 10 "${SITE_URL%/}/api/health" > /dev/null; then
+              echo "Site is up after $(( (i - 1) * 5 )) s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::${SITE_URL%/}/api/health did not answer within 3 minutes"
+          exit 1
+
+      - name: Smoke test
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: sh scripts/smoke-test.sh "$SITE_URL"
+
+      - name: Remove the deploy key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/deploy_known_hosts

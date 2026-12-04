@@ -1,0 +1,71 @@
+# Reusable workflow: runs scripts/test-in-docker.sh (the full build in the GnuCOBOL test image, so every
+# @Tag("cobc") test runs on Linux). Called by ci.yml (default tier) and thorough.yml (thorough tier).
+name: Docker tests
+
+on:
+  workflow_call:
+    inputs:
+      thorough:
+        description: Run the thorough tier (100 tries per property)
+        type: boolean
+        default: false
+      timeout-minutes:
+        type: number
+        default: 45
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test-in-docker${{ inputs.thorough && ' --thorough' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@v4
+      # Maven's repository lives in the named Docker volume seance-m2. The cache directory is kept outside
+      # the checkout, because test-build.sh copies the whole checkout into the container.
+      - name: Restore Maven repository cache
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/docker-m2
+          key: docker-m2-${{ hashFiles('**/pom.xml') }}
+          restore-keys: docker-m2-
+      - name: Build the dev and test images
+        run: |
+          docker build -t seance-cobc-dev -f Dockerfile.dev .
+          docker build -t seance-test -f Dockerfile.test scripts/docker
+      - name: Seed the Maven volume from the cache
+        if: steps.m2.outputs.cache-matched-key != ''
+        run: |
+          docker run --rm -v seance-m2:/home/probe/.m2 -v "$RUNNER_TEMP/docker-m2:/cache:ro" --entrypoint sh \
+            seance-test -c 'cp -a /cache/. /home/probe/.m2/'
+      - name: Run the full build in the test image
+        env:
+          THOROUGH: ${{ inputs.thorough }}
+        run: |
+          set -o pipefail
+          if [ "$THOROUGH" = true ]; then set -- --thorough; fi
+          scripts/test-in-docker.sh "$@" 2>&1 | tee "$RUNNER_TEMP/test-in-docker.log"
+      - name: Export the Maven volume for the cache
+        if: always() && steps.m2.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/docker-m2"
+          docker run --rm -v seance-m2:/home/probe/.m2:ro -v "$RUNNER_TEMP/docker-m2:/cache" --user root \
+            --entrypoint sh seance-test -c 'cp -a /home/probe/.m2/repository /cache/ 2>/dev/null; chmod -R a+rwX /cache'
+      - name: Save Maven repository cache
+        if: always() && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/docker-m2
+          key: docker-m2-${{ hashFiles('**/pom.xml') }}
+      # The build runs in a scratch copy inside the container, so its surefire reports never reach the
+      # runner; the console log names the failing tests with their messages and counterexamples.
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-in-docker-log${{ inputs.thorough && '-thorough' || '' }}
+          path: ${{ runner.temp }}/test-in-docker.log
+          if-no-files-found: ignore

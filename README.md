@@ -1,5 +1,7 @@
 # Séance
 
+[![CI](https://github.com/DeveshLokare/seance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DeveshLokare/seance/actions/workflows/ci.yml)
+
 > Talk to your dead code.
 
 Séance resurrects legacy COBOL. It translates a COBOL program into readable Java 21, explains it in plain

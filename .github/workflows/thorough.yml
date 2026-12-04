@@ -1,0 +1,22 @@
+name: Thorough tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays at 03:17 UTC.
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thorough
+  cancel-in-progress: false
+
+jobs:
+  thorough:
+    name: Thorough tier (100 tries per property)
+    uses: ./.github/workflows/docker-tests.yml
+    with:
+      thorough: true
+      timeout-minutes: 90
