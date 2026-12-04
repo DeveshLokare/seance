@@ -4,6 +4,9 @@ This guide takes a fresh Ubuntu VPS (tested target: Hostinger KVM 2, 2 vCPU, 8 G
 URL. The stack is two containers from `deploy/docker-compose.yml`: `seance` (the app, never exposed
 directly) and `caddy` (HTTPS on ports 80 and 443, reverse proxy to `seance:8080`).
 
+Provider images may not be the Ubuntu version you picked (check with `lsb_release -a`); the guide works
+on Ubuntu 22.04 and 24.04.
+
 Commands that start with `$` run on the server. Replace `alice` with your user name and `203.0.113.7`
 with your server's IP address.
 
@@ -28,19 +31,43 @@ ssh alice@203.0.113.7        # must log in without a password prompt
 
 Without `ssh-copy-id` (Windows), append the content of `~/.ssh/id_ed25519.pub` to
 `/home/alice/.ssh/authorized_keys` on the server (directory mode 700, file mode 600, owned by `alice`).
+Logged in as `alice`, you can do it without an editor. The first line adds a newline in case the file
+does not end with one; replace the second line's key with your own public key:
+
+```sh
+$ echo >> ~/.ssh/authorized_keys
+$ echo 'ssh-ed25519 AAAA... comment' >> ~/.ssh/authorized_keys
+```
+
+Use `>>`, not `>`: `>` replaces the file and removes every key already in it. If you use nano instead,
+Ctrl+V is not paste (use right-click or Ctrl+Shift+V in Windows Terminal), and Ctrl+Z suspends nano
+(type `fg` to return to it).
 
 ## 3. Disable password and root SSH login
 
 Keep your current session open until you have tested a new login.
 
+The file name starts with `00` because sshd uses the first value it reads for each setting, files in
+`/etc/ssh/sshd_config.d/` are read in alphabetical order, and provider images can set
+`PasswordAuthentication yes` in a file such as Hostinger's `50-cloud-init.conf`, which would otherwise win.
+
 ```sh
-$ sudo tee /etc/ssh/sshd_config.d/99-hardening.conf > /dev/null <<'EOF'
+$ sudo tee /etc/ssh/sshd_config.d/00-hardening.conf > /dev/null <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
 EOF
-$ sudo systemctl restart ssh
+$ sudo sshd -t && sudo systemctl restart ssh
 ```
+
+`sshd -t` checks the configuration first, so sshd is only restarted if the configuration is valid and a
+typo cannot lock you out. Then check the values sshd actually uses:
+
+```sh
+$ sudo sshd -T | grep -Ei 'passwordauthentication|kbdinteractive|permitrootlogin'
+```
+
+All three must print `no`.
 
 From your computer, open a **second** terminal and check `ssh alice@203.0.113.7` still works.
 
@@ -62,7 +89,17 @@ Docker publishes container ports through its own iptables rules. Only `caddy` pu
 
 ## 5. Install Docker Engine and the Compose plugin
 
-Follow Docker's apt instructions for Ubuntu (<https://docs.docker.com/engine/install/ubuntu/>):
+If you ticked the provider's "Docker Manager" option when setting up the VPS, Docker may already be
+installed. Check first:
+
+```sh
+$ docker compose version
+```
+
+If it prints a version, skip the installation: only run `sudo usermod -aG docker $USER`, then log out
+and back in.
+
+Otherwise, follow Docker's apt instructions for Ubuntu (<https://docs.docker.com/engine/install/ubuntu/>):
 
 ```sh
 $ sudo apt-get update
@@ -72,7 +109,7 @@ $ sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyri
 $ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 $ sudo apt-get update
 $ sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-$ sudo usermod -aG docker alice     # then log out and back in
+$ sudo usermod -aG docker $USER     # then log out and back in
 $ docker compose version
 ```
 
@@ -109,15 +146,25 @@ The first build downloads Maven dependencies and takes a few minutes.
 
 ## 9. Run the smoke test
 
-From the server or your computer:
+From the server or your computer, passing the URL without a trailing slash:
 
 ```sh
 scripts/smoke-test.sh https://your-site-address
 ```
 
-or on Windows: `scripts\smoke-test.ps1 https://your-site-address`. It checks health (GnuCOBOL
-available), the samples, a translation, a 50-run verification, and an explanation, and prints the time of
-each request. Any failure names the failed check and exits non-zero.
+On Windows, `bash scripts/smoke-test.sh` can fail with a WSL error `execvpe /bin/bash failed` when the
+default WSL distribution is `docker-desktop`. Use the PowerShell script instead:
+
+```powershell
+.\scripts\smoke-test.ps1 https://your-site-address
+```
+
+If script execution is blocked, run
+`powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1 https://your-site-address`.
+
+The smoke test checks health (GnuCOBOL available), the samples, a translation, a 50-run verification,
+and an explanation, and prints the time of each request. Any failure names the failed check and exits
+non-zero.
 
 ## Logs
 
@@ -163,11 +210,15 @@ server; `deploy/.env` is ignored by git and is left alone. The workflow is **off
 
 ### 1. Create a dedicated deploy key
 
-On **your own computer**, create a key used only by GitHub Actions, with no passphrase:
+On **your own computer**, in a folder outside the repository (so the key can never be committed),
+create a key used only by GitHub Actions, with no passphrase:
 
 ```sh
 ssh-keygen -t ed25519 -N "" -C "seance-github-deploy" -f seance_deploy
 ```
+
+In Windows PowerShell, `-N ""` may not pass an empty passphrase correctly: leave out `-N ""` and press
+Enter twice at the passphrase prompt.
 
 This writes `seance_deploy` (private key, goes into a GitHub secret) and `seance_deploy.pub` (public
 key, goes on the server). Do not reuse your personal key.
@@ -179,16 +230,20 @@ Append one line to `/home/alice/.ssh/authorized_keys`, with `restrict` in front 
 `seance_deploy.pub`:
 
 ```sh
-$ nano ~/.ssh/authorized_keys
-restrict ssh-ed25519 AAAAC3...rest-of-the-public-key... seance-github-deploy
+$ echo >> ~/.ssh/authorized_keys
+$ echo 'restrict ssh-ed25519 AAAAC3...rest-of-the-public-key... seance-github-deploy' >> ~/.ssh/authorized_keys
 ```
 
-`restrict` turns off port, agent and X11 forwarding and terminal allocation for this key; running a
-command still works. Keep the file mode at 600 and the directory at 700. Check it from your computer:
+Use `>>`, not `>`, as in section 2. `restrict` turns off port, agent and X11 forwarding and terminal
+allocation for this key; running a command still works. Keep the file mode at 600 and the directory at
+700. Check it from your computer:
 
 ```sh
 ssh -i seance_deploy alice@203.0.113.7 'cd ~/seance && git log -1 --oneline'
 ```
+
+Windows OpenSSH does not expand `~\` in `-i` paths (it fails with `tilde_expand: No such user`); in
+PowerShell use `-i $HOME\path\to\seance_deploy`.
 
 Membership of the `docker` group is equivalent to root on the server, so treat this key as a root
 credential: keep it only in the GitHub secret, and remove the line from `authorized_keys` to revoke it.
@@ -211,8 +266,36 @@ browser terminal and run
 $ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Use the file only if both fingerprints match. If you use a non-standard SSH port, `ssh-keyscan -p <port>`
-writes the line as `[203.0.113.7]:<port> ssh-ed25519 ...`; keep it exactly like that.
+Use the file only if both fingerprints match. The Hostinger browser terminal may not work once root SSH
+login is disabled; in that case run the command in your normal SSH session.
+
+On Windows, `ssh-keyscan` from the built-in OpenSSH can fail with
+`choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com`. Also, in Windows PowerShell 5.1
+`>` writes UTF-16, which SSH cannot read; use `| Set-Content -Encoding ascii known_hosts_seance` instead.
+
+**Alternative that works from any OS.** Print the `known_hosts` line on the server itself:
+
+```sh
+$ echo "203.0.113.7 $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+```
+
+Confirm it by comparing the fingerprint from the server
+
+```sh
+$ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+with the ED25519 fingerprint your computer has trusted since its first login:
+
+```sh
+ssh-keygen -l -F 203.0.113.7
+```
+
+If they match, the printed line is the value of `VPS_KNOWN_HOSTS` (save it as `known_hosts_seance`).
+
+If you use a non-standard SSH port, `ssh-keyscan -p <port>` writes the line as
+`[203.0.113.7]:<port> ssh-ed25519 ...`; keep it exactly like that (with the alternative, write the
+`[203.0.113.7]:<port>` prefix yourself).
 
 ### 4. Add the secrets and variables in GitHub
 
