@@ -7,6 +7,10 @@ accumulate under **Unreleased** until the first tagged version. Numbers in paren
 
 ## [Unreleased]
 
+### Changed (CI)
+- Verification: a separate compile timeout for cobc and the Java compile (`SEANCE_COMPILE_TIMEOUT`, default 30 s, 1 to 600); runs keep 5 s each. The Java compile had no limit before. The properties that run real programs use a 20 s per-run timeout.
+- GitHub Actions: CI (fast tests, the cobc suite in Docker, the production image), a weekly thorough tier, and a deploy workflow that deploys the exact commit CI tested.
+
 ### Added (web-app)
 - `seance-web`: JSON API (`/api/translate`, `/api/verify`, `/api/explain`, `/api/samples`, `/api/health`) where every error is `{ error, line, column }`; 50 KB source and 128 KB body limits; per-client rate limits on verify and explain; CSP, `nosniff` and `no-referrer` on every response.
 - Explanations: `dev.seance.core.explain` (`ExplanationService`, `Explanation`, `ExplanationRequest`, `ExplanationResult`, `NoOpExplanationService`); an OpenRouter client that requests only `:free` models under a daily cap; a bounded parser for model output; an LRU cache with single-flight; stored explanations for the six samples (`samples/*.explain.json`) and `scripts/regenerate-explanations.*`.
