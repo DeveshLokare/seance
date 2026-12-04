@@ -359,16 +359,16 @@ Recorded in task 15 of the web-app spec. **Local** numbers: the production image
 (Windows 11, WSL 2 backend) with the Compose limits applied through `docker run` (`--read-only`,
 `--tmpfs /tmp:exec,size=512m`, `--cpus 2`, `--memory 3g`, `--pids-limit 256`, `--cap-drop ALL`,
 `no-new-privileges`), measured from the host with the client on the same machine, 2026-12-04.
-**Live** numbers on the Target_Host are pending until the stack is deployed there.
+**Live** numbers: the Compose stack on the Target_Host (`https://200.97.177.16.sslip.io`), measured on 2026-12-04 from a client in India over the internet, so request times include the network round trip.
 
 | Measurement | Local | Live (Target_Host) |
 |---|---|---|
-| Peak memory of `seance`, 2 concurrent 50-run verifications of `tax-calculator` (largest sample) | 339 MiB (`docker stats`, 30 samples) | pending |
-| Peak PIDs of `seance` in the same test | 82 of 256 | pending |
-| Two concurrent 50-run verifications of `tax-calculator` | both PASSED, 3.2 s each, 3.5 s for the pair | pending |
+| Peak memory of `seance`, 2 concurrent 50-run verifications of `tax-calculator` (largest sample) | 339 MiB (`docker stats`, 30 samples) | 303 MiB of 3 GiB (30 samples over 3 concurrent pairs; idle 266.8 MiB; `caddy` 12.7 MiB) |
+| Peak PIDs of `seance` in the same test | 82 of 256 | 67 of 256 (idle 37; `caddy` 8) |
+| Two concurrent 50-run verifications of `tax-calculator` | both PASSED, 3.2 s each, 3.5 s for the pair | both PASSED, 0.8 and 0.9 s on the server, 1.2 s for the pair; three more pairs run on the VPS itself: 0.67 to 0.81 s per request |
 | Static assets, total before compression | 37,961 bytes (budget 300 KB) | same |
-| Static assets fetched (`/`, `app.js`, `styles.css`, `favicon.svg`) | 84 ms | pending |
-| Page load (`load` event), empty cache | not measured (no browser in the measuring session) | pending |
+| Static assets fetched (`/`, `app.js`, `styles.css`, `favicon.svg`) | 84 ms | 512 ms (first request includes the TLS handshake); served gzip-compressed |
+| Page load (`load` event), empty cache | not measured (no browser in the measuring session) | 596 ms (DevTools Network tab, private window) |
 | Image size | 705 MB | same |
 
 Per sample (translate time as seen by the client; verify times include a fresh cobc compile and the
@@ -383,4 +383,17 @@ child JVM start):
 | simple-interest | 17 ms | 0.9 s | 0.9 s |
 | tax-calculator | 38 ms | 0.8 s | 1.3 s |
 
-Live: pending (run `scripts/smoke-test.sh https://<site>` and the measurements above on the VPS).
+Live, per sample (all PASSED; requests paced to stay under the 10-per-minute verify limit):
+
+| Sample | Translate | Verify 50 runs | Verify 100 runs |
+|---|---|---|---|
+| compound-interest | 52 ms | 0.7 s | 0.8 s |
+| grade-calculator | 70 ms | 0.5 s | 0.8 s |
+| payroll | 66 ms | 0.5 s | 0.8 s |
+| savings-goal | 50 ms | 0.5 s | 0.7 s |
+| simple-interest | 47 ms | 0.5 s | 0.7 s |
+| tax-calculator | 98 ms | 0.6 s | 0.7 s |
+
+Live checks: both smoke-test scripts pass; HTTP redirects to HTTPS (308); the CSP, `nosniff` and
+`no-referrer` headers are present; a 70 KB request body gets 413 from Caddy; `CALL "SYSTEM"` sent to
+`/api/verify` gets 422 naming the `CALL` statement at line 4.
